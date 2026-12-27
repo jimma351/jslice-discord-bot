@@ -1,6 +1,6 @@
 import {isOwner} from './config.js';
 import {ChannelType,PermissionFlagsBits} from 'discord.js';
-import {isApproved} from './config.js';
+import {isApproved,autoBan} from './config.js';
 const P=PermissionFlagsBits;
 const NAME='do-not-type-ban',MARK='JTZ_HONEYPOT_MODE=';
 const find=g=>g.channels.cache.find(c=>c.type===ChannelType.GuildText&&(c.name===NAME||c.topic?.includes(MARK)));
@@ -12,7 +12,7 @@ const log=async(g,text)=>{
  if(ch)await ch.send({content:text,allowedMentions:{parse:[]}}).catch(e=>console.error('Honeypot log:',e.message));
  else console.warn('JTZ honeypot log channel missing',g.id,text);
 };
-export const honeypotCommand={name:'jtz-honeypot',description:'Set up and safely test the Jimma Lounge honeypot',default_member_permissions:P.Administrator.toString(),options:[
+export const honeypotCommand={name:'jtz-honeypot',description:'Set up and safely test the Forgotten Kings Gaming honeypot',default_member_permissions:P.Administrator.toString(),options:[
  {type:1,name:'preview',description:'Inspect honeypot setup and current mode'},
  {type:1,name:'setup',description:'Create honeypot in test mode (no bans)'},
  {type:1,name:'arm',description:'Enable automatic bans for unverified messages'},
@@ -26,7 +26,7 @@ export function attachHoneypot(client){
   if(!member)return;
   if(member.permissions.has(P.Administrator)||member.roles.cache.some(r=>staff.includes(r.name)||verifiedRoles.includes(r.name)))return;
   const detail='User: '+m.author.tag+' ('+m.author.id+') | Channel: <#'+trap.id+'> | Message ID: '+m.id+' | Time: <t:'+Math.floor(Date.now()/1000)+':F>';
-  if(mode(trap)==='test')return log(m.guild,'**HONEYPOT TEST — no ban**\n'+detail);
+  if(mode(trap)==='test'||!autoBan)return log(m.guild,'**HONEYPOT TEST — no ban**\n'+detail);
   const me=await m.guild.members.fetchMe().catch(()=>null);
   if(!me?.permissions.has(P.BanMembers)||!member.bannable)return log(m.guild,'**HONEYPOT BAN FAILED — permissions/hierarchy**\n'+detail);
   try{
@@ -60,6 +60,7 @@ export function attachHoneypot(client){
    }
    if(!trap)throw Error('Run /jtz-honeypot setup first.');
    if(action==='arm'){
+    if(!autoBan)throw Error('Automatic bans are disabled for this deployment; test mode only.');
     if(!me.permissions.has(P.BanMembers))throw Error('JTZ needs Ban Members.');
     if(!g.channels.cache.some(c=>c.type===ChannelType.GuildText&&(c.name==='jtz-security-alerts'||c.name.includes('security-alerts'))))throw Error('Security alert log channel missing.');
     await trap.setTopic(MARK+'armed | JTZ trap: posting is prohibited');

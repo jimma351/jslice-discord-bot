@@ -1,10 +1,10 @@
 import {isOwner} from './config.js';
 import {ChannelType,PermissionFlagsBits} from 'discord.js';
-import {isApproved} from './config.js';
+import {isApproved,autoRoleSync} from './config.js';
 import {styledCategory,styledChannel} from './restyle.js';
 const P=PermissionFlagsBits;
 const publicNames=new Set(['welcome','rules','open-a-ticket','verify-here']);
-const protectedCategories=['💬 Jimma Lounge COMMUNITY','📸 Jimma Lounge MEDIA','🚓 FIVEM ROLEPLAY','🧟 DAYZ','⚔️ AION2'];
+const protectedCategories=['💬 Forgotten Kings Gaming COMMUNITY','📸 Forgotten Kings Gaming MEDIA','🚓 FIVEM ROLEPLAY','🧟 DAYZ','⚔️ AION2'];
 const publicExtras=new Set(['announcements','choose-your-games']);
 const games={'🚓 FIVEM ROLEPLAY':['FiveM','FiveM Access'],'🧟 DAYZ':['DayZ','DayZ Access'],'⚔️ AION2':['Aion2','Aion2 Access']};
 const match=(name,plain)=>name===plain||name===styledCategory(plain)||name===styledChannel(plain);
@@ -26,8 +26,8 @@ export function attachLockdown(client){
    else if(!should&&member.roles.cache.has(role.id))await member.roles.remove(role,'JTZ game access revoked');
   }
  };
- client.on('guildMemberUpdate',async(oldM,newM)=>{if(oldM.roles.cache.size===newM.roles.cache.size&&[...oldM.roles.cache.keys()].every(id=>newM.roles.cache.has(id)))return;await sync(newM).catch(e=>console.error('JTZ game sync:',e.message));});
- client.on('guildMemberAdd',m=>sync(m).catch(e=>console.error('JTZ game join sync:',e.message)));
+ client.on('guildMemberUpdate',async(oldM,newM)=>{if(!autoRoleSync)return;if(oldM.roles.cache.size===newM.roles.cache.size&&[...oldM.roles.cache.keys()].every(id=>newM.roles.cache.has(id)))return;await sync(newM).catch(e=>console.error('JTZ game sync:',e.message));});
+ client.on('guildMemberAdd',m=>{if(autoRoleSync)sync(m).catch(e=>console.error('JTZ game join sync:',e.message));});
 
  client.on('interactionCreate',async i=>{
   if(!i.isChatInputCommand()||i.commandName!=='jtz-lockdown')return;

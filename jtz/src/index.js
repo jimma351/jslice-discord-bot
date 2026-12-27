@@ -1,5 +1,5 @@
 import { Client, GatewayIntentBits, PermissionFlagsBits, ChannelType, ActionRowBuilder, ButtonBuilder, ButtonStyle, StringSelectMenuBuilder } from 'discord.js';
-import { token, isApproved, isOwner } from './config.js';
+import { token, clientId, botName, isApproved, isOwner } from './config.js';
 import { roles, categories } from './plan.js';
 import { restyle, styledCategory, styledChannel } from './restyle.js';
 import { attachSecurity, securityCommand } from './security.js';
@@ -9,7 +9,6 @@ import { attachHoneypot, honeypotCommand } from './honeypot.js';
 import { attachTickets, ticketCommand } from './tickets.js';
 import { attachTerminal, terminalCommand, terminalAdminCommand } from './terminal.js';
 import { attachCustoms, customsCommand } from './customs.js';
-import { attachRebuild, rebuildCommand } from './rebuild.js';
 if (!token) throw new Error('DISCORD_TOKEN is required');
 const client = new Client({intents:[GatewayIntentBits.Guilds,GatewayIntentBits.GuildMessages,GatewayIntentBits.GuildModeration,...(process.env.JTZ_MEMBER_EVENTS==='true'?[GatewayIntentBits.GuildMembers]:[])]});
 attachSecurity(client);
@@ -19,24 +18,25 @@ attachHoneypot(client);
 attachTickets(client);
 attachTerminal(client);
 attachCustoms(client);
-attachRebuild(client);
+const commands=[securityCommand,welcomeCommand,lockdownCommand,honeypotCommand,ticketCommand,terminalCommand,terminalAdminCommand,customsCommand,{name:'jtz-setup',description:'Preview or create Forgotten Kings Gaming roles and channels',default_member_permissions:PermissionFlagsBits.Administrator.toString(),options:[{type:1,name:'preview',description:'Preview server setup'},{type:1,name:'apply',description:'Create missing roles and channels'},{type:1,name:'restyle-preview',description:'Preview channel font changes'},{type:1,name:'restyle-apply',description:'Rename existing channels and create private QS log placeholders'}]}];
+async function registerGuild(guild) {
+ if (!isApproved(guild.id) || client.user?.id !== clientId) return;
+ const registered=await guild.commands.set(commands);
+ const verified=await guild.commands.fetch();
+ for(const command of registered.values()) if(!verified.some(c=>c.name===command.name)) throw new Error('Missing registered command: '+command.name);
+ console.log('Verified Kings Gaming commands in',guild.name,guild.id,':',verified.map(c=>'/'+c.name).join(', '));
+}
 client.once('clientReady', async () => {
- console.log('JTZ ready as', client.user.tag);
- console.log('JTZ guilds:', client.guilds.cache.map(g => g.name + ' (' + g.id + ')').join(', ') || 'NONE');
- for (const guild of client.guilds.cache.values()) {
-  if (!isApproved(guild.id)) continue;
-  try {
-   const registered = await guild.commands.set([securityCommand,welcomeCommand,lockdownCommand,honeypotCommand,ticketCommand,terminalCommand,terminalAdminCommand,customsCommand,rebuildCommand,{name:'jtz-setup',description:'Preview or create Jimma Lounge server roles and channels',default_member_permissions:PermissionFlagsBits.Administrator.toString(),options:[{type:1,name:'preview',description:'Preview server setup'},{type:1,name:'apply',description:'Create missing roles and channels'},{type:1,name:'restyle-preview',description:'Preview channel font changes'},{type:1,name:'restyle-apply',description:'Rename existing channels and create private QS log placeholders'}]}]);
-   const verified = await guild.commands.fetch();
-   for (const command of registered.values()) {
-    if (!verified.some(c => c.name === command.name)) throw new Error('Missing registered command: '+command.name);
-   }
-   console.log('Verified Discord guild commands in',guild.name,guild.id,':',verified.map(c=>'/'+c.name).join(', '));
-  } catch (error) { console.error('Failed to register /jtz-setup:',guild.id,error.code,error.message); }
- }
+ if(client.user.id!==clientId){console.error('Unexpected authenticated bot; refusing to handle interactions.');client.destroy();process.exitCode=1;return;}
+ const target=client.guilds.cache.find(g=>isApproved(g.id));
+ if(!target){console.warn('Kings Gaming awaiting invitation to the target server.');return;}
+ console.log('Kings Gaming ready in',target.name,target.id);
+ try{if(client.user.username!==botName)await client.user.setUsername(botName);}catch(error){console.warn('Bot account rename needs Developer Portal:',error.message);}
+ try{await registerGuild(target);}catch(error){console.error('Command registration failed:',error.code,error.message);}
 });
 client.on('guildCreate', async guild => {
- if (!isApproved(guild.id)) await guild.leave().catch(console.error);
+ // Never leave or alter other guilds. Only register commands in the confirmed target.
+ if (isApproved(guild.id)) try {await registerGuild(guild);} catch(error){console.error('Command registration failed:',error.code,error.message);}
 });
 client.on('interactionCreate', async interaction => {
  if (interaction.isButton() || interaction.isStringSelectMenu()) {
@@ -59,7 +59,7 @@ client.on('interactionCreate', async interaction => {
     const unverified=guild.roles.cache.find(r=>r.name==='Unverified');
     if (verified) await member.roles.add(verified);
     if (unverified) await member.roles.remove(unverified);
-    return interaction.editReply({content:'Verified! Welcome to Jimma Lounge.'});
+    return interaction.editReply({content:'Verified! Welcome to Forgotten Kings Gaming.'});
    }
    if (interaction.customId==='jtz_announcements') {
     const member=await guild.members.fetch(interaction.user.id);
@@ -82,7 +82,8 @@ client.on('interactionCreate', async interaction => {
     return interaction.editReply('Ticket opened: '+ch.toString());
    }
    if (interaction.customId==='jtz_close_ticket') {
-    const owner=interaction.channel?.topic?.replace('JTZ ticket owner: ','');
+    const topic=interaction.channel?.topic||'';
+    const owner=topic.startsWith('JTZ ticket owner: ')?topic.slice('JTZ ticket owner: '.length):null;
     if(!owner || (interaction.user.id!==owner && !interaction.memberPermissions?.has(PermissionFlagsBits.ManageChannels))) return interaction.reply({content:'Only the ticket owner or staff with Manage Channels can close this.',ephemeral:true});
     await interaction.reply({content:'Closing ticket.',ephemeral:true});
     return interaction.channel.delete('JTZ ticket closed');
@@ -117,7 +118,7 @@ client.on('interactionCreate', async interaction => {
     {id:guild.roles.everyone.id,deny:[PermissionFlagsBits.ViewChannel]},
     ...category.roles.map(name => ({id:roleMap.get(name).id,allow:[PermissionFlagsBits.ViewChannel]}))
    ] : undefined;
-   if (!parent) {parent = await guild.channels.create({name:category.name,type:ChannelType.GuildCategory,permissionOverwrites:overwrites,reason:'JTZ initial server setup'});created++;} else if (overwrites) {await parent.permissionOverwrites.set(overwrites,'JTZ role access update');}
+   if (!parent) {parent = await guild.channels.create({name:category.name,type:ChannelType.GuildCategory,permissionOverwrites:overwrites,reason:'JTZ initial server setup'});created++;} // Existing category permissions are left untouched.
    for (const name of category.voice || []) {
    if (!guild.channels.cache.some(c => c.parentId === parent.id && c.name === name && c.type === ChannelType.GuildVoice)) {
     await guild.channels.create({name,type:ChannelType.GuildVoice,parent:parent.id,permissionOverwrites:overwrites,reason:'JTZ voice rooms'});
