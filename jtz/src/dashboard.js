@@ -54,7 +54,7 @@ const dashboard=(g,session,result='')=>{
  '</div><p class="footer">Kings Gaming · Your existing Discord layout stays intact. This panel performs only the specific actions you confirm. No bot tokens or member messages are exposed.</p>');
 };
 const response=(res,status,body,headers={})=>{
- res.writeHead(status,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY','Referrer-Policy':'no-referrer','Content-Security-Policy':"default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none' ",...headers});res.end(body);
+ res.writeHead(status,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY','Referrer-Policy':'same-origin','Content-Security-Policy':"default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none' ",...headers});res.end(body);
 };
 const sessionCookie=(id,age)=>COOKIE+'='+id+'; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age='+age;
 const cookieOf=req=>(req.headers.cookie||'').split(';').map(v=>v.trim()).find(v=>v.startsWith(COOKIE+'='))?.slice(COOKIE.length+1)||'';
@@ -87,7 +87,7 @@ export function attachDashboard(client){
     return response(res,200,dashboard(g,session));
    }
    if(req.method!=='POST'||!['/login','/logout','/action'].includes(url.pathname))return response(res,404,'Not found.');
-   if(req.headers.origin!==env.origin)return response(res,403,'Origin rejected.');
+   if(req.headers.origin!==env.origin)return response(res,403,layout('Sign-in request rejected','<section class="card login"><h1>Open a fresh page</h1><p>This form did not originate from the configured HTTPS dashboard. Open the dashboard again, then get a fresh one-time code from Discord.</p><p><a href="/">Return to dashboard</a></p></section>'));
    const form=await readForm(req);
    if(url.pathname==='/login'){
     if(now-attemptWindow>60000){attemptWindow=now;attempts=0;}
