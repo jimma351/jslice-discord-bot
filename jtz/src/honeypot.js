@@ -1,17 +1,14 @@
 import {isOwner} from './config.js';
 import {ChannelType,PermissionFlagsBits} from 'discord.js';
 import {isApproved,autoBan} from './config.js';
+import {postPrivateLog,findPrivateLog} from './logs.js';
 const P=PermissionFlagsBits;
 const NAME='do-not-type-ban',MARK='JTZ_HONEYPOT_MODE=';
 const find=g=>g.channels.cache.find(c=>c.type===ChannelType.GuildText&&(c.name===NAME||c.topic?.includes(MARK)));
 const mode=c=>c?.topic?.match(/JTZ_HONEYPOT_MODE=(test|armed)/)?.[1]||'off';
 const staff=['Executive','Lead Dev','Discord Staff','Admin','Staff'];
 const verifiedRoles=['Verified'];
-const log=async(g,text)=>{
- const ch=g.channels.cache.find(c=>c.type===ChannelType.GuildText&&(c.name==='jtz-security-alerts'||c.name.includes('security-alerts')));
- if(ch)await ch.send({content:text,allowedMentions:{parse:[]}}).catch(e=>console.error('Honeypot log:',e.message));
- else console.warn('JTZ honeypot log channel missing',g.id,text);
-};
+const log=async(g,text)=>{if(!await postPrivateLog(g,'activity',text))console.warn('Kings Gaming private activity log missing',g.id);};
 export const honeypotCommand={name:'jtz-honeypot',description:'Set up and safely test the Forgotten Kings Gaming honeypot',default_member_permissions:P.Administrator.toString(),options:[
  {type:1,name:'preview',description:'Inspect honeypot setup and current mode'},
  {type:1,name:'setup',description:'Create honeypot in test mode (no bans)'},
@@ -62,7 +59,7 @@ export function attachHoneypot(client){
    if(action==='arm'){
     if(!autoBan)throw Error('Automatic bans are disabled for this deployment; test mode only.');
     if(!me.permissions.has(P.BanMembers))throw Error('JTZ needs Ban Members.');
-    if(!g.channels.cache.some(c=>c.type===ChannelType.GuildText&&(c.name==='jtz-security-alerts'||c.name.includes('security-alerts'))))throw Error('Security alert log channel missing.');
+    if(!findPrivateLog(g,'activity'))throw Error('Security alert log channel missing.');
     await trap.setTopic(MARK+'armed | JTZ trap: posting is prohibited');
     return i.editReply('**HONEYPOT ARMED.** Any message from an unverified non-staff member in <#'+trap.id+'> will trigger an immediate ban. Test mode has ended.');
    }

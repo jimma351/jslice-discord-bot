@@ -1,15 +1,10 @@
 import {isOwner} from './config.js';
 import { GatewayIntentBits, PermissionFlagsBits, ChannelType } from 'discord.js';
 import { isApproved } from './config.js';
-import { styledChannel } from './restyle.js';
+import {postPrivateLog} from './logs.js';
 const joins=new Map(), floods=new Map(), alertTimes=new Map(), destructiveEvents=new Map();
 const securityRoles=['Executive','Lead Dev','Discord Staff'];
-const findLog=(guild,name)=>guild.channels.cache.find(c=>c.type===ChannelType.GuildText&&(c.name===name||c.name===styledChannel(name)));
-const post=async(guild,title,details,urgent=false)=>{
- const ch=findLog(guild,urgent?'jtz-security-alerts':'moderation-logs')||findLog(guild,'jtz-security-alerts');
- if(!ch){console.warn('JTZ security log channel missing in',guild.id,urgent?'jtz-security-alerts':'moderation-logs');return;}
- await ch.send({content:'**'+title+'**\n'+details,allowedMentions:{parse:[]}}).catch(e=>console.error('Security log:',e.message));
-};
+const post=async(guild,title,details,urgent=false)=>postPrivateLog(guild,'activity','**'+(urgent?'⚠️ ':'')+title+'**\n'+details);
 const guard=g=>g&&isApproved(g.id);
 const exempt=member=>member.permissions.has(PermissionFlagsBits.Administrator)||member.roles.cache.some(r=>securityRoles.includes(r.name));
 export const securityCommand={name:'jtz-security',description:'Show JTZ security status (monitoring only)',default_member_permissions:PermissionFlagsBits.ManageGuild.toString()};
@@ -35,9 +30,6 @@ export function attachSecurity(client){
    await post(member.guild,'POSSIBLE RAID','Detected '+arr.length+' member joins in 60 seconds. Review new members and consider Discord verification / raid protection. No automatic punishment was applied.',true);
   }
  });
- client.on('guildMemberRemove',m=>{if(guard(m.guild)&&!m.user.bot)post(m.guild,'Member left','User: '+m.user.tag+' ('+m.id+')');});
- client.on('guildBanAdd',b=>{if(guard(b.guild))post(b.guild,'Member banned','User: '+b.user.tag+' ('+b.user.id+')',true);});
- client.on('guildBanRemove',b=>{if(guard(b.guild))post(b.guild,'Member unbanned','User: '+b.user.tag+' ('+b.user.id+')');});
  client.on('channelDelete',c=>{if(guard(c.guild))destructive(c.guild,'CHANNEL DELETED','Channel: '+c.name+' ('+c.id+')');});
  client.on('roleDelete',r=>{if(guard(r.guild))destructive(r.guild,'ROLE DELETED','Role: '+r.name+' ('+r.id+')');});
  client.on('roleUpdate',(oldRole,newRole)=>{
@@ -73,6 +65,6 @@ export function attachSecurity(client){
   if(!isOwner(i.user.id))return i.reply({content:'JTZ management is owner-only.',flags:64});
   if(!i.inGuild()||!isApproved(i.guildId))return i.reply({content:'Not an approved guild.',ephemeral:true});
   if(!i.memberPermissions?.has(PermissionFlagsBits.ManageGuild))return i.reply({content:'Manage Server permission required.',ephemeral:true});
-  return i.reply({content:'**JTZ Security — Phase 1**\n• Member join/leave: '+(process.env.JTZ_MEMBER_EVENTS==='true'?'enabled (requires Discord Members Intent)':'disabled (set JTZ_MEMBER_EVENTS=true)')+'\n• Ban events: enabled with GuildModeration intent\n• New account and 8-joins/60s raid alerts: enabled\n• Channel/role deletion alerts and 3-deletions/60s anti-nuke warnings: enabled\n• Dangerous role permission grants and private-channel visibility alerts: enabled\n• Message flood (7 in 8s) and mass-mention alerts: enabled when Message Content and relevant intents are available\n• Automatic kicks/bans/deletions: **OFF**\n• Logs: existing private moderation-logs / jtz-security-alerts channels\n• Full control panel, ticket tiers, applications and persistent moderation records: not yet implemented.',ephemeral:true});
+  return i.reply({content:'**JTZ Security — Phase 1**\n• Member join/leave: '+(process.env.JTZ_MEMBER_EVENTS==='true'?'enabled (requires Discord Members Intent)':'disabled (set JTZ_MEMBER_EVENTS=true)')+'\n• Ban events: enabled with GuildModeration intent\n• New account and 8-joins/60s raid alerts: enabled\n• Channel/role deletion alerts and 3-deletions/60s anti-nuke warnings: enabled\n• Dangerous role permission grants and private-channel visibility alerts: enabled\n• Message flood (7 in 8s) and mass-mention alerts: enabled from message event metadata\n• Automatic kicks/bans/deletions: **OFF**\n• Logs: /jtz-logs setup (private activity and departures)\n• Full control panel, ticket tiers, applications and persistent moderation records: not yet implemented.',ephemeral:true});
  });
 }
