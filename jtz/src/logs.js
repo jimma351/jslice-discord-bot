@@ -58,7 +58,9 @@ export function attachLogs(client){
   const targets=[...users.slice(0,15).map(id=>'<@'+id+'>'),...roles.slice(0,15).map(id=>'<@&'+id+'>'),...(everyone?['everyone/here']:[])].join(', ');
   return postPrivateLog(msg.guild,'activity','**🔔 Mention detected**\nFrom:'+user(msg.author.id)+'\nMentioned: '+targets+(users.length>15||roles.length>15?' (additional mentions omitted)':'')+'\nChannel: <#'+msg.channelId+'> | [Message](https://discord.com/channels/'+msg.guild.id+'/'+msg.channelId+'/'+msg.id+') | '+time());
  });
- client.on('interactionCreate',async i=>{
+ client.on('interactionCreate',i=>handleLogs(client,i));
+}
+export async function handleLogs(client,i){
   if(!i.isChatInputCommand()||i.commandName!=='jtz-logs'||!i.inGuild()||!guard(i.guild))return;
   if(!isOwner(i.user.id)||!i.memberPermissions?.has(P.Administrator))return i.reply({content:'Owner only.',flags:64});
   await i.deferReply({flags:64});
@@ -84,5 +86,4 @@ export function attachLogs(client){
    return i.editReply('**Kings Gaming log status**\nActivity: '+(a?a.toString():'missing or not private')+'\nMember departures: '+(l?l.toString():'missing or not private')+'\nView Audit Log: '+(me.permissions.has(P.ViewAuditLog)?'enabled':'missing; grant this permission for moderation actions')+'\nServer Members Intent: '+(process.env.JTZ_MEMBER_EVENTS==='true'?'requested by bot':'OFF; enable in Developer Portal and set JTZ_MEMBER_EVENTS=true in host variables, then restart')+'\nMention logging uses mention metadata only. No automatic punishment. Only owner/bot explicitly have access; Discord Administrator bypasses channel restrictions.');
   }catch(e){console.error('Kings Gaming logs:',e.message);return i.editReply('Log setup stopped: '+e.message);}
   finally{setupRunning.delete(g.id);}
- });
 }

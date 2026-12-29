@@ -8,7 +8,7 @@ const aliases={Admin:['Administrator'],VIP:['VIP'], 'Server Booster':['Server Bo
 export const findRoleMatches=(guild,name)=>guild.roles.cache.filter(r=>r.id!==guild.id&&(name==='Server Booster'&&r.tags?.premiumSubscriberRole===true||[name,...(aliases[name]||[])].some(n=>norm(r.name)===norm(n))));
 const elevated=['Administrator','ManageGuild','ManageRoles','ManageChannels','ManageWebhooks','BanMembers','KickMembers','ModerateMembers','ManageMessages','ManageThreads','MentionEveryone','ManageEvents'].reduce((bits,name)=>bits|(P[name]||0n),0n);
 export const isSafeSelfRole=(role,guild)=>!!role&&!role.managed&&role.editable&&role.permissions.bitfield===0n&&!guild.channels.cache.some(c=>((c.permissionOverwrites?.cache.get(role.id)?.allow.bitfield||0n)&elevated)!==0n);
-const inFlight=new Set();
+const inFlight=new Set(), adminInFlight=new Set();
 export const roleMenu=(id,member)=>new ActionRowBuilder().addComponents(new StringSelectMenuBuilder().setCustomId(id).setPlaceholder('Select all games you play').setMinValues(0).setMaxValues(gameChoices.length).addOptions(gameChoices.map(g=>({label:labels[g],value:g,default:!!member?.roles.cache.some(r=>norm(r.name)===norm(g))}))));
 export const roleCommand={name:'jtz-roles',description:'Manage Kings Gaming roles without changing channels',default_member_permissions:P.Administrator.toString(),options:[{type:1,name:'preview',description:'Show existing and missing roles without making changes'},{type:1,name:'apply',description:'Create missing roles with no additional permissions'},{type:1,name:'panel',description:'Post a verification and game role panel in this channel'}]};
 export async function switchGameRoles(guild,userId,selection){
@@ -39,15 +39,17 @@ export async function switchGameRoles(guild,userId,selection){
   return await guild.members.fetch({user:userId,force:true});
  } finally {inFlight.delete(key);}
 }
-export function attachRoles(client){
- client.on('interactionCreate',async i=>{
+export function attachRoles(client){client.on('interactionCreate',i=>handleRoles(client,i));}
+export async function handleRoles(client,i){
   if(!i.inGuild()||!isApproved(i.guildId))return;
   const cmd=i.isChatInputCommand()&&i.commandName==='jtz-roles';
   const menu=i.isStringSelectMenu()&&i.customId==='kings_games';
   if(!cmd&&!menu)return;
   if(cmd&&(!isOwner(i.user.id)||!i.memberPermissions?.has(P.Administrator)))return i.reply({content:'Owner only.',flags:64});
-  await i.deferReply({flags:64});
+  if(cmd&&adminInFlight.has(i.guildId))return i.reply({content:'Role management is already running. Try again shortly.',flags:64});
+  if(cmd)adminInFlight.add(i.guildId);
   try{
+   await i.deferReply({flags:64});
    const guild=i.guild;
    if(menu){const member=await switchGameRoles(guild,i.user.id,i.values);return i.editReply('Game roles saved: '+(i.values.join(', ')||'none')+'. Other roles unchanged.');}
    await guild.roles.fetch();
@@ -71,5 +73,5 @@ export function attachRoles(client){
    }
    return i.editReply('**Kings Gaming role '+(action==='preview'?'preview':'setup')+'**\n'+lines.join('\n')+'\nExisting roles, members, hierarchy, and channels are preserved. Verified is a bot helper. No staff permissions are granted. Legacy role cleanup requires separate review.');
   }catch(e){console.error('Kings Gaming role update:',e.message);await i.editReply('Role action stopped: '+e.message).catch(()=>{});}
- });
+  finally{if(cmd)adminInFlight.delete(i.guildId);}
 }

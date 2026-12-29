@@ -21,8 +21,8 @@ const checkedRole=async guild=>{
  if(gameChoices.some(n=>findRoleMatches(guild,n).size!==1))throw Error('Run /jtz-roles preview and apply before setting up verification.');
  return role;
 };
-export function attachVerification(client){
- client.on('interactionCreate',async i=>{
+export function attachVerification(client){client.on('interactionCreate',i=>handleVerification(client,i));}
+export async function handleVerification(client,i){
   if(!i.inGuild()||!isApproved(i.guildId))return;
   const cmd=i.isChatInputCommand()&&i.commandName==='jtz-verify';
   const start=i.isButton()&&i.customId==='jtz_verify';
@@ -86,5 +86,4 @@ export function attachVerification(client){
     return i.editReply(verifiedReply(await i.guild.members.fetch({user:i.user.id,force:true})));
    }finally{busy.delete(key);}
   }catch(e){console.error('Kings Gaming verification:',e.message);return i.editReply({content:'Verification stopped: '+e.message,components:[]}).catch(()=>{});}
- });
 }

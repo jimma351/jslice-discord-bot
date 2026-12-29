@@ -60,8 +60,8 @@ const makeTranscript=async c=>{
 export const ticketCommand={name:'jtz-tickets',description:'Manage the Forgotten Kings Gaming private ticket system',default_member_permissions:P.Administrator.toString(),options:[
  {type:1,name:'panel',description:'Post the department ticket panel in open-a-ticket'},
  {type:1,name:'status',description:'Check ticket setup and routing'}]};
-export function attachTickets(client){
- client.on('interactionCreate',async i=>{
+export function attachTickets(client){client.on('interactionCreate',i=>handleTickets(client,i));}
+export async function handleTickets(client,i){
   if(!i.inGuild()||!isApproved(i.guildId))return;
   const cmd=i.isChatInputCommand()&&i.commandName==='jtz-tickets';
   if(cmd&&!isOwner(i.user.id))return i.reply({content:'JTZ management is owner-only.',flags:64});
@@ -157,5 +157,4 @@ export function attachTickets(client){
     return reply(i,'Ticket reopened.');
    }
   }catch(e){console.error('JTZ ticket:',e);if(i.deferred||i.replied)await i.editReply('Ticket error: '+e.message).catch(()=>{});else await i.reply({content:'Ticket error: '+e.message,ephemeral:true}).catch(()=>{});}
- });
 }
