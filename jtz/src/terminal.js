@@ -53,7 +53,9 @@ const view=(member,game,tab)=>{
 export const terminalCommand={name:'jtz-hub',description:'Open your private Forgotten Kings Gaming Hub player terminal'};
 export const terminalAdminCommand={name:'jtzv2-panel',description:'Post the Forgotten Kings Gaming Hub Player Terminal launch button',default_member_permissions:P.Administrator.toString()};
 export function attachTerminal(client){
- client.on('interactionCreate',async i=>{
+ client.on('interactionCreate',i=>handleTerminal(client,i));
+}
+export async function handleTerminal(client,i){
   if(!i.inGuild()||!isApproved(i.guildId))return;
   const open=i.isChatInputCommand()&&i.commandName==='jtz-hub';
   const panel=i.isChatInputCommand()&&i.commandName==='jtzv2-panel';
@@ -88,6 +90,4 @@ export function attachTerminal(client){
    if(i.deferred||i.replied)await i.editReply({content,embeds:[],components:[]}).catch(()=>{});
    else await i.reply({content,flags:MessageFlags.Ephemeral}).catch(()=>{});
   }
- });
 }
-

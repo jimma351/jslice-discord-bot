@@ -31,7 +31,9 @@ export function attachHoneypot(client){
    await log(m.guild,'**HONEYPOT AUTO-BAN**\n'+detail);
   }catch(e){await log(m.guild,'**HONEYPOT BAN ERROR**\n'+detail+' | '+e.message);}
  });
- client.on('interactionCreate',async i=>{
+ client.on('interactionCreate',i=>handleHoneypot(client,i));
+}
+export async function handleHoneypot(client,i){
   if(!i.isChatInputCommand()||i.commandName!=='jtz-honeypot')return;
   if(!isOwner(i.user.id))return i.reply({content:'JTZ management is owner-only.',flags:64});
   if(!i.inGuild()||!isApproved(i.guildId))return i.reply({content:'Not an approved server.',ephemeral:true});
@@ -66,5 +68,4 @@ export function attachHoneypot(client){
    await trap.setTopic(MARK+'test | JTZ trap: posting is prohibited');
    return i.editReply('Honeypot disarmed: **TEST MODE**, no automatic bans.');
   }catch(e){await i.editReply('Honeypot error: '+e.message);}
- });
 }

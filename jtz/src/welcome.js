@@ -19,7 +19,9 @@ export function attachWelcome(client){
   if(!isApproved(member.guild.id)||member.user.bot)return;
   await send(locate(member.guild,'welcome'),'👋 **Welcome to Forgotten Kings Gaming, '+member.user.username.replaceAll('*','')+'!**\nGlad to have you here, <@'+member.id+'>. Please read the rules, visit verification, and choose your game roles.');
  });
- client.on('interactionCreate',async i=>{
+ client.on('interactionCreate',i=>handleWelcome(client,i));
+}
+export async function handleWelcome(client,i){
   if(!i.isChatInputCommand()||i.commandName!=='jtz-welcome')return;
   if(!isOwner(i.user.id))return i.reply({content:'JTZ management is owner-only.',flags:64});
   if(!i.inGuild()||!isApproved(i.guildId))return i.reply({content:'Not an approved server.',ephemeral:true});
@@ -34,5 +36,4 @@ export function attachWelcome(client){
    if(!welcome)welcome=await guild.channels.create({name:styledChannel('welcome'),type:ChannelType.GuildText,parent:welcomeParent?.id,reason:'JTZ public welcome channel'});
    await i.editReply('Welcome channel: '+welcome.toString()+' (existing visibility preserved). Use /jtz-logs setup for private member departure logs.');
   }catch(e){console.error('JTZ welcome setup',e);await i.editReply('Setup failed: '+e.message);}
- });
 }
