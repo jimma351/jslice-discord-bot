@@ -21,7 +21,7 @@ export async function switchGameRoles(guild,userId,selection){
   await guild.roles.fetch();
   await guild.channels.fetch();
   const member=await guild.members.fetch({user:userId,force:true});
-  if(!member.roles.cache.some(r=>r.name.toLowerCase()==='verified')&&!member.permissions.has(P.Administrator))throw Error('Verify first using the Kings Gaming role panel.');
+  if(!(findRoleMatches(guild,'Verified').size===1&&member.roles.cache.has(findRoleMatches(guild,'Verified').first().id))&&!member.permissions.has(P.Administrator))throw Error('Verify first using the Kings Gaming role panel.');
   const me=await guild.members.fetchMe();
   if(!me.permissions.has(P.ManageRoles)||!member.manageable)throw Error('Bot needs Manage Roles and a role above your game roles.');
   const add=[],remove=[];
@@ -56,7 +56,7 @@ export function attachRoles(client){
    if(action==='panel'){
     if(gameChoices.some(n=>findRoleMatches(guild,n).size!==1))throw Error('Run /jtz-roles preview and resolve missing or duplicate game roles first.');
     if(findRoleMatches(guild,'Verified').size!==1)throw Error('Verified role missing or duplicated.');
-    await i.channel.send({content:'**Forgotten Kings Gaming | Choose Your Games**\nRead the rules, verify, and choose every game you play. Only the six game roles are self-assignable. Your staff, VIP, booster and other roles stay unchanged.',components:[new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId('jtz_verify').setLabel('Verify').setStyle(ButtonStyle.Success)),roleMenu('kings_games')]});
+    await i.channel.send({content:'**Forgotten Kings Gaming | Choose Your Games**\nRead the rules, complete the verification challenge, and choose every game you play. Only the six game roles are self-assignable. Your staff, VIP, booster and other roles stay unchanged.',components:[new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId('jtz_verify').setLabel('Start verification').setStyle(ButtonStyle.Success)),roleMenu('kings_games')]});
     return i.editReply('Role panel posted in this channel.');
    }
    if(action==='apply'&&!me.permissions.has(P.ManageRoles))throw Error('Bot needs Manage Roles.');

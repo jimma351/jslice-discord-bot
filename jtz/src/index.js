@@ -1,6 +1,7 @@
 import { Client, GatewayIntentBits, PermissionFlagsBits, ChannelType, ActionRowBuilder, ButtonBuilder, ButtonStyle, StringSelectMenuBuilder } from 'discord.js';
 import { token, clientId, botName, isApproved, isOwner } from './config.js';
-import { attachRoles, roleCommand, switchGameRoles, findRoleMatches, isSafeSelfRole } from './king-roles.js';
+import { attachRoles, roleCommand, switchGameRoles } from './king-roles.js';
+import { attachVerification, verifyCommand } from './verification.js';
 import { styledCategory } from './restyle.js';
 import { attachSecurity, securityCommand } from './security.js';
 import { attachWelcome, welcomeCommand } from './welcome.js';
@@ -17,7 +18,8 @@ attachTickets(client);
 attachTerminal(client);
 attachCustoms(client);
 attachRoles(client);
-const commands=[securityCommand,welcomeCommand,honeypotCommand,ticketCommand,terminalCommand,terminalAdminCommand,customsCommand,roleCommand];
+attachVerification(client);
+const commands=[securityCommand,welcomeCommand,honeypotCommand,ticketCommand,terminalCommand,terminalAdminCommand,customsCommand,roleCommand,verifyCommand];
 const retiredLayoutCommands=new Set(['jtz-setup','jtz-rebuild','jtz-restyle','jtz-lockdown']);
 async function registerGuild(guild) {
  if (!isApproved(guild.id) || client.user?.id !== clientId) return;
@@ -48,19 +50,6 @@ client.on('interactionCreate', async interaction => {
     await interaction.deferReply({flags:64});
     await switchGameRoles(guild,interaction.user.id,interaction.values);
     return interaction.editReply('Game roles updated: '+(interaction.values.join(', ')||'none'));
-   }
-   if (interaction.customId==='jtz_verify') {
-    await interaction.deferReply({flags:64});
-    const member=await guild.members.fetch(interaction.user.id);
-    await guild.roles.fetch();
-    await guild.channels.fetch();
-    const matches=findRoleMatches(guild,'Verified');
-    const verified=matches.size===1?matches.first():null;
-    const unverified=guild.roles.cache.find(r=>r.name==='Unverified');
-    if(!verified||!isSafeSelfRole(verified,guild))return interaction.editReply('Staff must configure a safe Verified role before you can verify.');
-    await member.roles.add(verified);
-    if (unverified) await member.roles.remove(unverified);
-    return interaction.editReply({content:'Verified! Welcome to Forgotten Kings Gaming.'});
    }
    if (interaction.customId==='jtz_announcements') {
     const member=await guild.members.fetch(interaction.user.id);
