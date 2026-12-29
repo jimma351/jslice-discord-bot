@@ -1,4 +1,4 @@
-import {isOwner} from './config.js';
+import {isOwner,isApproved} from './config.js';
 import {ChannelType,PermissionFlagsBits as P} from 'discord.js';
 const catalog={
  "mlos-mech-shops": [
@@ -169,50 +169,104 @@ const catalog={
   "monstertow"
  ]
 };
-export const customsCommand={name:'jtz-customs',description:'Set up Jimbo Customs vehicle forums and posts',default_member_permissions:P.Administrator.toString(),options:[{type:1,name:'preview',description:'Preview Jimbo Customs catalog'},{type:1,name:'apply',description:'Import up to 12 missing vehicle posts per run'}]};
-const BATCH=12;
-const running=new Set();
+
+const excluded=new Set(['mlos-mech-shops','bikes','atv-golfcart']);
+const groups=Object.keys(catalog).filter(n=>!excluded.has(n));
+const tagFor={
+ tos:'TOS', '6x6-10x10':'6x6 / 10x10', audi:'Audi',bmw:'BMW',cadi:'Cadillac',
+ 'chevy-cars':'Chevrolet','chevy-trucks':'Chevrolet','dodge-cars':'Dodge / Ram','dodge-truck':'Dodge / Ram',
+ donk:'Donk',ferrari:'Ferrari / Lambo',lambo:'Ferrari / Lambo','ford-cars':'Ford','ford-trucks':'Ford',
+ jeep:'Jeep',mercedes:'Mercedes',mercury:'Classic American',oldsmobile:'Classic American',pontiac:'Pontiac',
+ studabaker:'Classic American',nissan:'Nissan',toyota:'Toyota',semi:'Semi / Utility','utility-trucks':'Semi / Utility'
+};
+const entries=groups.flatMap(group=>catalog[group].map(name=>({group,name,tag:tagFor[group]})));
+const tags=[...new Set(entries.map(e=>e.tag))];
+if(tags.length>20||tags.some(t=>!t||t.length>20)||new Set(entries.map(e=>e.name)).size!==entries.length)throw Error('Invalid consolidated catalog tags or duplicate listing names.');
+const CATEGORY='🔧 JIMBO CUSTOMS',FORUM='jimbo-custom-cars-trucks',ARCHIVE='📦 JIMBO CARS & TRUCKS ARCHIVE';
+const BATCH=24,running=new Set();
+const find=(g,name,type,parentId)=>g.channels.cache.find(c=>c.type===type&&c.name===name&&(parentId===undefined||c.parentId===parentId));
+const overwrites=c=>[...c.permissionOverwrites.cache.values()].map(o=>({id:o.id,type:o.type,allow:o.allow.bitfield.toString(),deny:o.deny.bitfield.toString()})).sort((a,b)=>a.id.localeCompare(b.id));
+const samePerms=(a,b)=>JSON.stringify(overwrites(a))===JSON.stringify(overwrites(b));
+async function postsOf(forum){
+ const byName=new Map();
+ const active=await forum.threads.fetchActive();
+ for(const t of active.threads.values())if(t.parentId===forum.id)byName.set(t.name,t);
+ let before;
+ for(let page=0;page<20;page++){
+  const result=await forum.threads.fetchArchived({limit:100,...(before?{before}:{})});
+  for(const t of result.threads.values())if(t.parentId===forum.id)byName.set(t.name,t);
+  if(!result.hasMore)return byName;
+  const times=[...result.threads.values()].map(t=>t.archiveTimestamp).filter(t=>Number.isFinite(t));
+  if(!times.length)throw Error('Could not paginate archived listings.');
+  const next=Math.min(...times);if(before&&next>=before.getTime())throw Error('Archived lookup did not advance.');
+  before=new Date(next);
+ }
+ throw Error('Archived lookup exceeded safe page limit; no duplicates will be created.');
+}
+export const customsCommand={name:'jtz-customs',description:'Manage the Jimbo Customs cars and trucks catalog',default_member_permissions:P.Administrator.toString(),options:[
+ {type:1,name:'preview',description:'Preview the single tagged cars and trucks forum'},
+ {type:1,name:'apply',description:'Create or continue the combined cars and trucks catalog'},
+ {type:1,name:'archive-legacy',description:'Move old car and truck forums into an archive after import'}
+]};
 export function attachCustoms(client){client.on('interactionCreate',async i=>{
  if(!i.isChatInputCommand()||i.commandName!=='jtz-customs')return;
-  if(!isOwner(i.user.id))return i.reply({content:'JTZ management is owner-only.',flags:64});
- if(!i.inGuild()||!i.memberPermissions?.has(P.Administrator))return i.reply({content:'Administrator required.',flags:64});
- const names=Object.keys(catalog),count=Object.values(catalog).reduce((n,a)=>n+a.length,0);
- if(i.options.getSubcommand()==='preview')return i.reply({content:'**Jimbo Customs**: '+names.length+' vehicle forums and '+count+' catalog posts. Import creates up to '+BATCH+' missing posts per run. Existing posts and old channels are preserved.',flags:64});
- if(running.has(i.guildId))return i.reply({content:'A Jimbo Customs import is already running. Wait for it to finish.',flags:64});
- running.add(i.guildId);
- await i.deferReply({flags:64});
- let made=0,posts=0,skipped=0,remaining=0,errors=[];
+ if(!i.inGuild()||!isApproved(i.guildId)||!isOwner(i.user.id)||!i.memberPermissions?.has(P.Administrator))return i.reply({content:'Kings Gaming owner only, on the approved server.',flags:64});
+ if(running.has(i.guildId))return i.reply({content:'A Jimbo Customs action is running. Wait for the batch to finish.',flags:64});
+ running.add(i.guildId);await i.deferReply({flags:64});
  try{
-  const g=i.guild;await g.roles.fetch();await g.channels.fetch();
+  const g=i.guild,action=i.options.getSubcommand();
+  await g.channels.fetch();
+  const category=find(g,CATEGORY,ChannelType.GuildCategory);
+  if(!category)throw Error('Jimbo Customs category missing. No other category will be modified.');
+  let forum=find(g,FORUM,ChannelType.GuildForum,category.id);
+  const legacy=groups.map(n=>find(g,n,ChannelType.GuildForum,category.id)).filter(Boolean);
+  let existing=forum?await postsOf(forum):new Map();
+  const missing=entries.filter(e=>!existing.has(e.name));
+  if(action==='preview')return i.editReply('**Jimbo Customs — cars and trucks**\nOne forum: #'+FORUM+'\n'+entries.length+' car/truck listings, '+tags.length+' tags, '+missing.length+' missing.\n'+legacy.length+' old car/truck forums remain in the original category.\nTags: '+tags.join(', ')+'\nMLOs, bikes, ATVs, support and voice channels stay separate. No changes made.');
   const me=await g.members.fetchMe();
-  if(!me.permissions.has([P.ManageChannels,P.ManageRoles,P.SendMessages,P.CreatePublicThreads]))throw Error('JTZ needs Manage Channels, Manage Roles, Send Messages and Create Public Threads.');
-  let role=g.roles.cache.find(r=>r.name==='Jimbo Customs'&&!r.managed);
-  if(!role)role=await g.roles.create({name:'Jimbo Customs',color:0x0a9d9d,reason:'Jimbo Customs membership'});
-  let communityRole=g.roles.cache.find(r=>r.name==='Community'&&!r.managed);
-  if(!communityRole)communityRole=await g.roles.create({name:'Community',color:0x35b5a4,reason:'Forgotten Kings Gaming community member role'});
-  let staffRole=g.roles.cache.find(r=>r.name==='Jimbo Customs Staff'&&!r.managed);
-  if(!staffRole)staffRole=await g.roles.create({name:'Jimbo Customs Staff',color:0x1b7a9a,reason:'Jimbo Customs ticket routing'});
-  let category=g.channels.cache.find(c=>c.type===ChannelType.GuildCategory&&c.name==='🔧 JIMBO CUSTOMS');
-  if(!category)category=await g.channels.create({name:'🔧 JIMBO CUSTOMS',type:ChannelType.GuildCategory,reason:'Jimbo Customs catalog'});
-  const wanted=[...['jimbo-general','jimbo-support','jimbo-announcements'].map(name=>({name,type:ChannelType.GuildText})),...['Customs Lounge','Garage 1','Garage 2'].map(name=>({name,type:ChannelType.GuildVoice})),...names.map(name=>({name,type:ChannelType.GuildForum}))];
-  for(const spec of wanted){
-   let ch=g.channels.cache.find(c=>c.parentId===category.id&&c.name===spec.name&&c.type===spec.type);
-   if(!ch){try{ch=await g.channels.create({...spec,parent:category.id,reason:'Jimbo Customs setup'});made++;}catch(e){errors.push(spec.name+': '+e.message);continue;}}
-   if(spec.type!==ChannelType.GuildForum)continue;
-   let existing=new Set();
-   try{
-    const active=await ch.threads.fetchActive();for(const t of active.threads.values())existing.add(t.name);
-    const archived=await ch.threads.fetchArchived({limit:100});for(const t of archived.threads.values())existing.add(t.name);
-   }catch(e){errors.push(spec.name+' lookup: '+e.message);continue;}
-   for(const vehicle of catalog[spec.name]){
-    if(existing.has(vehicle)){skipped++;continue;}
-    if(posts>=BATCH){remaining++;continue;}
-    try{await ch.threads.create({name:vehicle,message:{content:'**'+vehicle+'**\nJimbo Customs vehicle listing. Add vehicle photos, details and discussion in this post.'},reason:'Jimbo Customs catalog import'});posts++;existing.add(vehicle);}
-    catch(e){errors.push(vehicle+': '+e.message);remaining++;}
+  if(!me.permissions.has(P.ManageChannels))throw Error('Bot needs Manage Channels.');
+  if(action==='archive-legacy'){
+   if(!forum||missing.length)throw Error('Finish the combined catalog first; '+missing.length+' listings are still missing.');
+   if(!legacy.length)return i.editReply('No old car/truck forums remain in the original category.');
+   let archive=find(g,ARCHIVE,ChannelType.GuildCategory);
+   if(!archive)archive=await g.channels.create({name:ARCHIVE,type:ChannelType.GuildCategory,permissionOverwrites:overwrites(category).map(o=>({...o,allow:BigInt(o.allow),deny:BigInt(o.deny)})),reason:'Jimbo Customs legacy car/truck forum archive'});
+   if(!samePerms(category,archive))throw Error('Archive permissions differ from original category; review them before moving forums.');
+   let moved=0;
+   for(const ch of legacy){
+    const original=JSON.stringify(overwrites(ch));
+    const result=await ch.setParent(archive.id,{lockPermissions:false,reason:'Archive legacy car/truck forums without deleting posts'});
+    if(JSON.stringify(overwrites(result))!==original)throw Error('Permissions differed after moving '+ch.name+'; stop and review.');
+    moved++;
    }
+   return i.editReply('Moved '+moved+' old car/truck forums to **'+ARCHIVE+'**. Their messages and posts remain intact. Collapse the category to keep the sidebar clean.');
   }
-  const result='Jimbo Customs batch complete: **'+posts+' posts created**, '+made+' channels created, '+skipped+' existing posts skipped, '+remaining+' still missing.'+(errors.length?'\nErrors: '+errors.slice(0,4).join(' | '):'')+(remaining?'\nRun **/jtz-customs apply** again for the next batch.':'\nCatalog import complete for the configured list.')+'\nOriginal channels were not changed.';
-  await i.editReply(result);
- }catch(e){console.error('JTZ Customs batch error',e);await i.editReply('Customs import stopped: '+e.message+'. Existing posts are preserved.').catch(console.error);}
+  if(!forum){
+   if(g.channels.cache.some(c=>c.parentId===category.id&&c.name===FORUM))throw Error('A channel with the catalog name exists but is not a forum.');
+   forum=await g.channels.create({name:FORUM,type:ChannelType.GuildForum,parent:category.id,topic:'Jimbo Customs cars and trucks. Filter by manufacturer or vehicle type.',availableTags:tags.map(name=>({name,moderated:false})),defaultForumLayout:2,reason:'Create the combined Jimbo Customs cars and trucks catalog'});
+  }
+  if(!samePerms(category,forum))throw Error('Combined forum permissions differ from its category. Review them before importing.');
+  const permissions=forum.permissionsFor(me);
+  if(!permissions?.has([P.ViewChannel,P.SendMessages,P.ReadMessageHistory]))throw Error('Bot needs View Channel, Send Messages and Read Message History in the forum.');
+  const tagIds=new Map(forum.availableTags.map(t=>[t.name,t.id]));
+  if(tags.some(t=>!tagIds.has(t)))throw Error('Combined forum is missing one or more catalog tags. No posts created.');
+  let created=0;const errors=[],oldCache=new Map();
+  for(const e of missing.slice(0,BATCH)){
+   // Recreate the known catalog listing; never copy users' private messages or attachments.
+   // Link to the original discussion only when forum permission overwrites match.
+   let original;
+   const source=legacy.find(ch=>ch.name===e.group);
+   if(source&&samePerms(source,forum)){
+    if(!oldCache.has(source.id)){try{oldCache.set(source.id,await postsOf(source));}catch{oldCache.set(source.id,new Map());}}
+    original=oldCache.get(source.id).get(e.name);
+   }
+   try{
+    const content='**'+e.name+'**\nCategory: '+e.group+'\nJimbo Customs vehicle listing. Add vehicle photos, details and discussion here.'+(original?'\nOriginal listing / discussion: https://discord.com/channels/'+g.id+'/'+original.id:'');
+    await forum.threads.create({name:e.name,appliedTags:[tagIds.get(e.tag)],message:{content,allowedMentions:{parse:[]}},reason:'Combined Jimbo Customs car and truck catalog'});
+    created++;
+   }catch(err){errors.push(e.name+': '+err.message);}
+  }
+  const verified=await postsOf(forum),remaining=entries.filter(e=>!verified.has(e.name)).length;
+  return i.editReply('**Jimbo Customs — '+forum.toString()+'**\n'+created+' new listings, '+(entries.length-remaining)+' / '+entries.length+' verified.'+(errors.length?'\nErrors: '+errors.slice(0,3).join(' | '):'')+(remaining?'\nRun /jtz-customs apply again to continue.':'\nCatalog complete. Review it, then run /jtz-customs archive-legacy to move the old car/truck forums without deleting posts.')+'\nBikes, ATVs, MLOs and other channels unchanged.');
+ }catch(e){console.error('Kings Gaming Customs:',e.message);await i.editReply('Jimbo Customs stopped: '+e.message+'. Existing posts are preserved.').catch(()=>{});}
  finally{running.delete(i.guildId);}
 });}
