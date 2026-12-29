@@ -1,10 +1,9 @@
 import { Client, GatewayIntentBits, PermissionFlagsBits, ChannelType, ActionRowBuilder, ButtonBuilder, ButtonStyle, StringSelectMenuBuilder } from 'discord.js';
 import { token, clientId, botName, isApproved, isOwner } from './config.js';
 import { attachRoles, roleCommand, switchGameRoles, findRoleMatches, isSafeSelfRole } from './king-roles.js';
-import { restyle, styledCategory, styledChannel } from './restyle.js';
+import { styledCategory } from './restyle.js';
 import { attachSecurity, securityCommand } from './security.js';
 import { attachWelcome, welcomeCommand } from './welcome.js';
-import { attachLockdown, lockdownCommand } from './lockdown.js';
 import { attachHoneypot, honeypotCommand } from './honeypot.js';
 import { attachTickets, ticketCommand } from './tickets.js';
 import { attachTerminal, terminalCommand, terminalAdminCommand } from './terminal.js';
@@ -13,18 +12,19 @@ if (!token) throw new Error('DISCORD_TOKEN is required');
 const client = new Client({intents:[GatewayIntentBits.Guilds,GatewayIntentBits.GuildMessages,GatewayIntentBits.GuildModeration,...(process.env.JTZ_MEMBER_EVENTS==='true'?[GatewayIntentBits.GuildMembers]:[])]});
 attachSecurity(client);
 attachWelcome(client);
-attachLockdown(client);
 attachHoneypot(client);
 attachTickets(client);
 attachTerminal(client);
 attachCustoms(client);
 attachRoles(client);
-const commands=[securityCommand,welcomeCommand,lockdownCommand,honeypotCommand,ticketCommand,terminalCommand,terminalAdminCommand,customsCommand,roleCommand,{name:'jtz-setup',description:'Legacy layout commands; use jtz-roles for current roles',default_member_permissions:PermissionFlagsBits.Administrator.toString(),options:[{type:1,name:'preview',description:'Preview guidance for the current role plan'},{type:1,name:'apply',description:'Legacy setup paused; use jtz-roles apply'},{type:1,name:'restyle-preview',description:'Preview channel font changes'},{type:1,name:'restyle-apply',description:'Rename existing channels and create private QS log placeholders'}]}];
+const commands=[securityCommand,welcomeCommand,honeypotCommand,ticketCommand,terminalCommand,terminalAdminCommand,customsCommand,roleCommand];
+const retiredLayoutCommands=new Set(['jtz-setup','jtz-rebuild','jtz-restyle','jtz-lockdown']);
 async function registerGuild(guild) {
  if (!isApproved(guild.id) || client.user?.id !== clientId) return;
  const registered=await guild.commands.set(commands);
  const verified=await guild.commands.fetch();
  for(const command of registered.values()) if(!verified.some(c=>c.name===command.name)) throw new Error('Missing registered command: '+command.name);
+ if(verified.some(c=>retiredLayoutCommands.has(c.name))) throw new Error('A retired layout command is still registered.');
  console.log('Verified Kings Gaming commands in',guild.name,guild.id,':',verified.map(c=>'/'+c.name).join(', '));
 }
 client.once('clientReady', async () => {
@@ -92,13 +92,9 @@ client.on('interactionCreate', async interaction => {
   } catch(e) {console.error('JTZ interaction error',e);if(interaction.deferred) return interaction.editReply('Action failed: '+e.message);return interaction.reply({content:'Action failed: '+e.message,ephemeral:true}).catch(()=>{});}
  }
 
- if (!interaction.isChatInputCommand() || interaction.commandName !== 'jtz-setup') return;
- if (!interaction.inGuild() || !isApproved(interaction.guildId)) return interaction.reply({content:'This server is not approved for JTZ.',ephemeral:true});
- if (!isOwner(interaction.user.id)) return interaction.reply({content:'JTZ management is owner-only.',flags:64});
- const action = interaction.options.getSubcommand();
- if (action === 'restyle-preview') return restyle(interaction,true);
- if (action === 'restyle-apply') return restyle(interaction,false);
- return interaction.reply({content:'Legacy server layout is paused so it will not recreate old roles or channels. Use /jtz-roles preview, then /jtz-roles apply to create missing roles only.',flags:64});
+ if (!interaction.isChatInputCommand() || !retiredLayoutCommands.has(interaction.commandName)) return;
+ if (!interaction.inGuild() || !isApproved(interaction.guildId)) return;
+ return interaction.reply({content:'Server template and bulk channel changes have been removed. Your existing channel layout is managed manually.',flags:64});
 });
 client.on('error',error=>console.error('JTZ Discord client error:',error));
 client.login(token);

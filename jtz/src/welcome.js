@@ -36,7 +36,7 @@ export function attachWelcome(client){
    const welcomeParent=category(guild,'📢 WELCOME & INFORMATION');
    const staffParent=category(guild,'🛡️ STAFF & SECURITY');
    const staff=adminRoles.map(name=>guild.roles.cache.find(r=>r.name===name)).filter(Boolean);
-   if(!staff.length)throw Error('No Admin or Executive roles found. Run /jtz-setup apply first.');
+   if(!staff.length)throw Error('No Admin or Executive roles found. Configure staff roles manually or use /jtz-roles apply.');
    const allow=[PermissionFlagsBits.ViewChannel,PermissionFlagsBits.ReadMessageHistory];
    const privateOverwrites=[{id:guild.id,deny:[PermissionFlagsBits.ViewChannel]},...staff.map(r=>({id:r.id,allow}))];
    let welcome=locate(guild,'welcome');
