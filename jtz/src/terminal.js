@@ -2,16 +2,16 @@ import {ActionRowBuilder,ButtonBuilder,ButtonStyle,EmbedBuilder,StringSelectMenu
 
 import {isApproved,isOwner,bioUrl} from './config.js';
 import {styledChannel} from './restyle.js';
-import {gameChoices,switchGameRoles} from './game-roles.js';
+import {gameChoices,switchGameRoles,roleMenu} from './king-roles.js';
 
 const P=PermissionFlagsBits;
 const hubArtwork=(guild)=>guild.iconURL({size:512});
 
-const games=['FiveM','DayZ','Aion2','Jimbo Customs','Community'];
-const hasGame=(member,name)=>member.roles.cache.some(r=>r.name===name||r.name===name+' Access'||r.name==='All Games');
-const isVerified=m=>m.roles.cache.some(r=>r.name==='Verified');
+const games=gameChoices;
+const hasGame=(member,name)=>member.roles.cache.some(r=>r.name.toLowerCase()===name.toLowerCase());
+const isVerified=m=>m.roles.cache.some(r=>r.name.toLowerCase()==='verified');
 const isDev=m=>m.permissions.has(P.Administrator)||m.roles.cache.some(r=>['Developer','Lead Dev','Executive'].includes(r.name));
-const gameMenu=game=>new ActionRowBuilder().addComponents(new StringSelectMenuBuilder().setCustomId('jtzv2_game').setPlaceholder('🎮 Switch game roles & channels').addOptions(gameChoices.map(g=>({label:g,value:g,default:g===game,emoji:g==='FiveM'?'🚓':g==='DayZ'?'🧟':g==='Aion2'?'⚔️':g==='Jimbo Customs'?'🔧':g==='Community'?'💬':'🌐'}))));
+const gameMenu=member=>roleMenu('jtzv2_game',member);
 const channelLink=(member,name)=>{
  const channel=member.guild.channels.cache.find(c=>(c.name===name||c.name===styledChannel(name))&&c.permissionsFor(member)?.has(P.ViewChannel));
  return channel?'<#'+channel.id+'>':'the '+name+' channel';
@@ -23,7 +23,7 @@ const nav=()=>new ActionRowBuilder().addComponents(
  new ButtonBuilder().setCustomId('jtzv2_events').setLabel('Events').setStyle(ButtonStyle.Secondary));
 const bioLink=()=>new ActionRowBuilder().addComponents(new ButtonBuilder().setLabel('Open Player Bio Editor').setStyle(ButtonStyle.Link).setURL(bioUrl));
 const devNav=()=>new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId('jtzv2_dev').setLabel('Dev Center').setStyle(ButtonStyle.Secondary));
-const supportMenu=game=>new ActionRowBuilder().addComponents(new StringSelectMenuBuilder().setCustomId('jtz_ticket_department').setPlaceholder('Choose your ticket type').addOptions([{label:'Development Support',value:'dev',emoji:'💻'},{label:'Community Support',value:(games.includes(game)?game.toLowerCase():'general')+'_community',emoji:'🎮'},{label:'Report a Player',value:'report',emoji:'🚨'},{label:'Report a Bug',value:(games.includes(game)?game.toLowerCase():'general')+'_bug',emoji:'🐛'}]));
+const supportMenu=game=>new ActionRowBuilder().addComponents(new StringSelectMenuBuilder().setCustomId('jtz_ticket_department').setPlaceholder('Choose your ticket type').addOptions([{label:'Development Support',value:'dev',emoji:'💻'},{label:'Community Support',value:(['FiveM','DayZ'].includes(game)?game.toLowerCase():'general')+'_community',emoji:'🎮'},{label:'Report a Player',value:'report',emoji:'🚨'},{label:'Report a Bug',value:(['FiveM','DayZ'].includes(game)?game.toLowerCase():'general')+'_bug',emoji:'🐛'}]));
 const view=(member,game,tab)=>{
  const title={dashboard:'Command Center',bio:'Player Bio Studio',support:'Support Center',events:'Community Events',dev:'Development Center'}[tab]||'Command Center';
  let description='';
@@ -40,7 +40,7 @@ const view=(member,game,tab)=>{
  if(artwork)embed.setImage(artwork);
  const avatar=member.displayAvatarURL?.({size:256});
  if(avatar)embed.setThumbnail(avatar);
- if(tab==='dashboard')embed.setDescription('Choose a game below to switch your game roles and channels. **All Games** shows all three game areas. Jimbo Customs and Community have their own member roles. Community channels stay available; staff permissions may keep extra channels visible.').addFields(
+ if(tab==='dashboard')embed.setDescription('Choose one or more games below. Game roles are self-assigned only; your other roles and current channel permissions are unchanged.').addFields(
   {name:'🎮 GAME SPACE',value:game,inline:true},
   {name:'🛡️ MEMBER STATUS',value:isVerified(member)?'Verified':'Administrator',inline:true},
   {name:'🔑 GAME ROLE',value:hasGame(member,game)?'Assigned':'Not assigned',inline:true},
@@ -74,14 +74,14 @@ export function attachTerminal(client){
    let member=await i.guild.members.fetch(i.user.id);
    if(!isVerified(member)&&!member.permissions.has(P.Administrator))return i.editReply({content:'Please verify in '+channelLink(member,'verify-here')+' before using the Forgotten Kings Gaming Hub terminal.',embeds:[],components:[]});
    if(menu){
-    try { member=await switchGameRoles(i.guild,i.user.id,i.values[0]); }
+    try { member=await switchGameRoles(i.guild,i.user.id,i.values); }
     catch(error){return await i.editReply({content:'Game roles were not switched. '+error.message,embeds:[],components:[],attachments:[]});}
    }
    const owned=games.filter(g=>hasGame(member,g));
-   const game=member.roles.cache.some(r=>r.name==='All Games')?'All Games':owned.length===1?owned[0]:'Choose a game';
+   const game=owned.length===1?owned[0]:owned.length>1?'Multiple games':'Choose a game';
    const tab=btn&&i.customId!=='jtzv2_open'?i.customId.slice('jtzv2_'.length):'dashboard';
    if(tab==='dev'&&!isOwner(i.user.id))return i.editReply({content:'Owner-only area.',embeds:[],components:[]});
-   return await i.editReply({content:menu?'Game roles updated: **'+game+'**. Community channels stay available. Staff and administrator permissions can keep other channels visible.':null,attachments:[],embeds:[view(member,game,tab)],components:[gameMenu(game),nav(),...(isOwner(i.user.id)?[devNav()]:[]),...(tab==='bio'&&bioUrl?[bioLink()]:[]),...(tab==='support'?[supportMenu(game)]:[])]});
+   return await i.editReply({content:menu?'Game roles updated: **'+game+'**. Community channels stay available. Staff and administrator permissions can keep other channels visible.':null,attachments:[],embeds:[view(member,game,tab)],components:[gameMenu(member),nav(),...(isOwner(i.user.id)?[devNav()]:[]),...(tab==='bio'&&bioUrl?[bioLink()]:[]),...(tab==='support'?[supportMenu(game)]:[])]});
   }catch(e){
    console.error('JTZV2 terminal',e);
    const content='Terminal unavailable. Please try /jtz-hub again or contact staff.';

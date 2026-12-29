@@ -1,6 +1,6 @@
 import { Client, GatewayIntentBits, PermissionFlagsBits, ChannelType, ActionRowBuilder, ButtonBuilder, ButtonStyle, StringSelectMenuBuilder } from 'discord.js';
 import { token, clientId, botName, isApproved, isOwner } from './config.js';
-import { roles, categories } from './plan.js';
+import { attachRoles, roleCommand, switchGameRoles, findRoleMatches, isSafeSelfRole } from './king-roles.js';
 import { restyle, styledCategory, styledChannel } from './restyle.js';
 import { attachSecurity, securityCommand } from './security.js';
 import { attachWelcome, welcomeCommand } from './welcome.js';
@@ -18,7 +18,8 @@ attachHoneypot(client);
 attachTickets(client);
 attachTerminal(client);
 attachCustoms(client);
-const commands=[securityCommand,welcomeCommand,lockdownCommand,honeypotCommand,ticketCommand,terminalCommand,terminalAdminCommand,customsCommand,{name:'jtz-setup',description:'Preview or create Forgotten Kings Gaming roles and channels',default_member_permissions:PermissionFlagsBits.Administrator.toString(),options:[{type:1,name:'preview',description:'Preview server setup'},{type:1,name:'apply',description:'Create missing roles and channels'},{type:1,name:'restyle-preview',description:'Preview channel font changes'},{type:1,name:'restyle-apply',description:'Rename existing channels and create private QS log placeholders'}]}];
+attachRoles(client);
+const commands=[securityCommand,welcomeCommand,lockdownCommand,honeypotCommand,ticketCommand,terminalCommand,terminalAdminCommand,customsCommand,roleCommand,{name:'jtz-setup',description:'Legacy layout commands; use jtz-roles for current roles',default_member_permissions:PermissionFlagsBits.Administrator.toString(),options:[{type:1,name:'preview',description:'Preview guidance for the current role plan'},{type:1,name:'apply',description:'Legacy setup paused; use jtz-roles apply'},{type:1,name:'restyle-preview',description:'Preview channel font changes'},{type:1,name:'restyle-apply',description:'Rename existing channels and create private QS log placeholders'}]}];
 async function registerGuild(guild) {
  if (!isApproved(guild.id) || client.user?.id !== clientId) return;
  const registered=await guild.commands.set(commands);
@@ -44,20 +45,20 @@ client.on('interactionCreate', async interaction => {
   const guild=interaction.guild;
   try {
    if (interaction.customId==='jtz_games') {
-    const selected=interaction.values;
-    const member=await guild.members.fetch(interaction.user.id);
-    for (const name of ['FiveM','DayZ','Aion2','All Games']) {
-     const role=guild.roles.cache.find(r=>r.name===name);
-     if (role) {if(selected.includes(name)) await member.roles.add(role); else await member.roles.remove(role);}
-    }
-    return interaction.reply({content:'Game roles updated: '+(selected.join(', ')||'none'),ephemeral:true});
+    await interaction.deferReply({flags:64});
+    await switchGameRoles(guild,interaction.user.id,interaction.values);
+    return interaction.editReply('Game roles updated: '+(interaction.values.join(', ')||'none'));
    }
    if (interaction.customId==='jtz_verify') {
     await interaction.deferReply({flags:64});
     const member=await guild.members.fetch(interaction.user.id);
-    const verified=guild.roles.cache.find(r=>r.name==='Verified');
+    await guild.roles.fetch();
+    await guild.channels.fetch();
+    const matches=findRoleMatches(guild,'Verified');
+    const verified=matches.size===1?matches.first():null;
     const unverified=guild.roles.cache.find(r=>r.name==='Unverified');
-    if (verified) await member.roles.add(verified);
+    if(!verified||!isSafeSelfRole(verified,guild))return interaction.editReply('Staff must configure a safe Verified role before you can verify.');
+    await member.roles.add(verified);
     if (unverified) await member.roles.remove(unverified);
     return interaction.editReply({content:'Verified! Welcome to Forgotten Kings Gaming.'});
    }
@@ -97,52 +98,7 @@ client.on('interactionCreate', async interaction => {
  const action = interaction.options.getSubcommand();
  if (action === 'restyle-preview') return restyle(interaction,true);
  if (action === 'restyle-apply') return restyle(interaction,false);
- if (action === 'preview') { const plannedChannels=categories.reduce((n,c)=>n+c.channels.length+(c.voice?.length||0),0); const lines=categories.map(c=>'• '+c.name+' — '+c.channels.length+' text, '+(c.voice?.length||0)+' voice'); const pages=[];let page='';for(const line of lines){if((page+'\n'+line).length>1650){pages.push(page);page='';}page+=(page?'\n':'')+line;}if(page)pages.push(page);await interaction.deferReply({flags:64});await interaction.editReply('**JTZ setup preview — no changes made**\n'+roles.length+' roles, '+categories.length+' categories, '+plannedChannels+' channels planned.\n**Categories (page 1/'+pages.length+'):**\n'+pages[0]);for(let n=1;n<pages.length;n++)await interaction.followUp({content:'**JTZ setup preview ('+(n+1)+'/'+pages.length+')**\n'+pages[n],flags:64});return;}
- await interaction.deferReply({ephemeral:true});
- try {
-  const guild = interaction.guild;
-  const me = await guild.members.fetchMe();
-  if (!me.permissions.has([PermissionFlagsBits.ManageRoles,PermissionFlagsBits.ManageChannels])) throw new Error('JTZ needs Manage Roles and Manage Channels permissions.');
-  await guild.roles.fetch();
-  await guild.channels.fetch();
-  const roleMap = new Map();
-  for (const name of roles) {
-   let role = guild.roles.cache.find(r => r.name === name && !r.managed);
-   if (!role) role = await guild.roles.create({name,reason:'JTZ initial server setup'});
-   roleMap.set(name,role);
-  }
-  let created = 0;
-  for (const category of categories) {
-   let parent = guild.channels.cache.find(c => c.type === ChannelType.GuildCategory && c.name === category.name);
-   const overwrites = category.roles ? [
-    {id:guild.roles.everyone.id,deny:[PermissionFlagsBits.ViewChannel]},
-    ...category.roles.map(name => ({id:roleMap.get(name).id,allow:[PermissionFlagsBits.ViewChannel]}))
-   ] : undefined;
-   if (!parent) {parent = await guild.channels.create({name:category.name,type:ChannelType.GuildCategory,permissionOverwrites:overwrites,reason:'JTZ initial server setup'});created++;} // Existing category permissions are left untouched.
-   for (const name of category.voice || []) {
-   if (!guild.channels.cache.some(c => c.parentId === parent.id && c.name === name && c.type === ChannelType.GuildVoice)) {
-    await guild.channels.create({name,type:ChannelType.GuildVoice,parent:parent.id,permissionOverwrites:overwrites,reason:'JTZ voice rooms'});
-    created++;
-   }
-  }
-  for (const name of category.channels) {
-    if (!guild.channels.cache.some(c => c.parentId === parent.id && c.name === name)) {
-     await guild.channels.create({name,type:ChannelType.GuildText,parent:parent.id,permissionOverwrites:overwrites,reason:'JTZ initial server setup'});
-     created++;
-    }
-   }
-  }
-  const panels = [
-   {name:'choose-your-games',text:'Choose your games and announcement notifications below.',components:[new ActionRowBuilder().addComponents(new StringSelectMenuBuilder().setCustomId('jtz_games').setPlaceholder('Choose your games').setMinValues(0).setMaxValues(4).addOptions([{label:'FiveM',value:'FiveM'},{label:'DayZ',value:'DayZ'},{label:'Aion2',value:'Aion2'},{label:'All Games',value:'All Games'}])),new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId('jtz_announcements').setLabel('Toggle announcement pings').setStyle(ButtonStyle.Secondary))]},
-   {name:'verify-here',text:'Read the server rules, then click Verify to receive the Verified role.',components:[new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId('jtz_verify').setLabel('Verify').setStyle(ButtonStyle.Success))]},
-   {name:'open-a-ticket',text:'Need help? Open a private support ticket.',components:[new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId('jtz_ticket').setLabel('Open ticket').setStyle(ButtonStyle.Primary))]}
-  ];
-  for (const panel of panels) {
-   const channel = guild.channels.cache.find(ch=>(ch.name===panel.name||ch.name===styledChannel(panel.name)) && ch.type===ChannelType.GuildText);
-   if (channel) await channel.send({content:panel.text,components:panel.components});
-  }
-  await interaction.editReply('JTZ setup complete. Created '+created+' channels/categories (plus any missing roles). Existing channels were preserved. Check permissions and native Onboarding before inviting members.');
- } catch(err) {console.error(err);await interaction.editReply('Setup stopped: '+err.message);}
+ return interaction.reply({content:'Legacy server layout is paused so it will not recreate old roles or channels. Use /jtz-roles preview, then /jtz-roles apply to create missing roles only.',flags:64});
 });
 client.on('error',error=>console.error('JTZ Discord client error:',error));
 client.login(token);
