@@ -1,3 +1,4 @@
+import {canManage} from './dashboard-auth.js';
 import {isOwner} from './config.js';
 import { ChannelType, PermissionFlagsBits } from 'discord.js';
 import { isApproved } from './config.js';
@@ -23,9 +24,9 @@ export function attachWelcome(client){
 }
 export async function handleWelcome(client,i){
   if(!i.isChatInputCommand()||i.commandName!=='jtz-welcome')return;
-  if(!isOwner(i.user.id))return i.reply({content:'JTZ management is owner-only.',flags:64});
+  if(!canManage(i))return i.reply({content:'JTZ management is owner-only.',flags:64});
   if(!i.inGuild()||!isApproved(i.guildId))return i.reply({content:'Not an approved server.',ephemeral:true});
-  if(!i.memberPermissions?.has(PermissionFlagsBits.Administrator))return i.reply({content:'Administrator required.',ephemeral:true});
+  if(!canManage(i))return i.reply({content:'Administrator required.',ephemeral:true});
   await i.deferReply({ephemeral:true});
   try{
    const guild=i.guild,me=await guild.members.fetchMe();

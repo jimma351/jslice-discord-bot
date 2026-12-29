@@ -1,3 +1,4 @@
+import {canManage} from './dashboard-auth.js';
 import { ActionRowBuilder, ButtonBuilder, ButtonStyle, PermissionFlagsBits as P, StringSelectMenuBuilder } from 'discord.js';
 import {isApproved,isOwner} from './config.js';
 export const gameChoices=['COD','DayZ','UFC','FiveM','GZW','Battlefield'];
@@ -45,7 +46,7 @@ export async function handleRoles(client,i){
   const cmd=i.isChatInputCommand()&&i.commandName==='jtz-roles';
   const menu=i.isStringSelectMenu()&&i.customId==='kings_games';
   if(!cmd&&!menu)return;
-  if(cmd&&(!isOwner(i.user.id)||!i.memberPermissions?.has(P.Administrator)))return i.reply({content:'Owner only.',flags:64});
+  if(cmd&&(!canManage(i)))return i.reply({content:'Owner only.',flags:64});
   if(cmd&&adminInFlight.has(i.guildId))return i.reply({content:'Role management is already running. Try again shortly.',flags:64});
   if(cmd)adminInFlight.add(i.guildId);
   try{

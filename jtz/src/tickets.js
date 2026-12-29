@@ -1,3 +1,4 @@
+import {canManage} from './dashboard-auth.js';
 import {isOwner} from './config.js';
 import {ActionRowBuilder,ButtonBuilder,ButtonStyle,ChannelType,EmbedBuilder,PermissionFlagsBits,StringSelectMenuBuilder,AttachmentBuilder,ModalBuilder,TextInputBuilder,TextInputStyle} from 'discord.js';
 import {isApproved} from './config.js';
@@ -64,7 +65,7 @@ export function attachTickets(client){client.on('interactionCreate',i=>handleTic
 export async function handleTickets(client,i){
   if(!i.inGuild()||!isApproved(i.guildId))return;
   const cmd=i.isChatInputCommand()&&i.commandName==='jtz-tickets';
-  if(cmd&&!isOwner(i.user.id))return i.reply({content:'JTZ management is owner-only.',flags:64});
+  if(cmd&&!canManage(i))return i.reply({content:'JTZ management is owner-only.',flags:64});
   const select=i.isStringSelectMenu()&&i.customId==='jtz_ticket_department';
   const btn=i.isButton()&&i.customId.startsWith('jtz_t_');
   const modal=i.isModalSubmit()&&i.customId==='jtz_t_add_submit';
@@ -72,7 +73,7 @@ export async function handleTickets(client,i){
   try{
    const g=i.guild;
    if(cmd){
-    if(!i.memberPermissions?.has(P.Administrator))return i.reply({content:'Administrator required.',ephemeral:true});
+    if(!canManage(i))return i.reply({content:'Administrator required.',ephemeral:true});
     await i.deferReply({ephemeral:true});
     await g.channels.fetch();await g.roles.fetch();
     if(i.options.getSubcommand()==='status'){

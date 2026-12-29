@@ -1,3 +1,4 @@
+import {canManage} from './dashboard-auth.js';
 import {randomInt,randomBytes} from 'node:crypto';
 import {ActionRowBuilder,ButtonBuilder,ButtonStyle,ChannelType,PermissionFlagsBits as P} from 'discord.js';
 import {isApproved,isOwner} from './config.js';
@@ -28,7 +29,7 @@ export async function handleVerification(client,i){
   const start=i.isButton()&&i.customId==='jtz_verify';
   const answer=i.isButton()&&i.customId.startsWith('kings_verify:');
   if(!cmd&&!start&&!answer)return;
-  if(cmd&&(!isOwner(i.user.id)||!i.memberPermissions?.has(P.Administrator)))return i.reply({content:'Owner only.',flags:64});
+  if(cmd&&(!canManage(i)))return i.reply({content:'Owner only.',flags:64});
   await i.deferReply({flags:64});
   const key=keyOf(i),now=Date.now();
   try{

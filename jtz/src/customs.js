@@ -1,3 +1,4 @@
+import {canManage} from './dashboard-auth.js';
 import {isOwner,isApproved} from './config.js';
 import {ChannelType,PermissionFlagsBits as P} from 'discord.js';
 const catalog={
@@ -211,7 +212,7 @@ export const customsCommand={name:'jtz-customs',description:'Manage the Jimbo Cu
 export function attachCustoms(client){client.on('interactionCreate',i=>handleCustoms(client,i));}
 export async function handleCustoms(client,i){
  if(!i.isChatInputCommand()||i.commandName!=='jtz-customs')return;
- if(!i.inGuild()||!isApproved(i.guildId)||!isOwner(i.user.id)||!i.memberPermissions?.has(P.Administrator))return i.reply({content:'Kings Gaming owner only, on the approved server.',flags:64});
+ if(!i.inGuild()||!isApproved(i.guildId)||!canManage(i))return i.reply({content:'Kings Gaming owner only, on the approved server.',flags:64});
  if(running.has(i.guildId))return i.reply({content:'A Jimbo Customs action is running. Wait for the batch to finish.',flags:64});
  running.add(i.guildId);await i.deferReply({flags:64});
  try{

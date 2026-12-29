@@ -1,3 +1,4 @@
+import {canManage} from './dashboard-auth.js';
 import {AuditLogEvent,ChannelType,PermissionFlagsBits as P} from 'discord.js';
 import {isApproved,isOwner,ownerId,clientId} from './config.js';
 
@@ -110,7 +111,7 @@ export function attachLogs(client){
 }
 export async function handleLogs(client,i){
   if(!i.isChatInputCommand()||i.commandName!=='jtz-logs'||!i.inGuild()||!guard(i.guild))return;
-  if(!isOwner(i.user.id)||!i.memberPermissions?.has(P.Administrator))return i.reply({content:'Owner only.',flags:64});
+  if(!canManage(i))return i.reply({content:'Owner only.',flags:64});
   await i.deferReply({flags:64});
   const g=i.guild;
   if(setupRunning.has(g.id))return i.editReply('Logging setup is already running.');

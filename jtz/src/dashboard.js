@@ -4,7 +4,9 @@ import {PermissionFlagsBits as P} from 'discord.js';
 import {isApproved,isOwner,ownerId} from './config.js';
 import {handleRoles,findRoleMatches,gameChoices} from './king-roles.js';
 import {handleVerification} from './verification.js';
-import {handleLogs,findPrivateLog} from './logs.js';
+import {handleLogs,findPrivateLog,postPrivateLog} from './logs.js';
+import {dashboardMember,accessRevision} from './dashboard-access.js';
+import {delegateActions,invokeDashboardAction} from './dashboard-auth.js';
 import {handleCustoms} from './customs.js';
 import {handleTickets} from './tickets.js';
 import {handleWelcome} from './welcome.js';
@@ -108,7 +110,7 @@ const css=`
 @media(max-width:1350px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(max-width:1000px){.shell{grid-template-columns:220px minmax(0,1fr)}.content{padding:0 20px 24px}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.detail-grid{grid-template-columns:1fr}.hero-emblem{width:70px;height:70px;font-size:40px}}@media(max-width:700px){.shell{display:block}.sidebar{display:none}.mobile-nav{display:block;background:var(--nav);padding:12px;border-bottom:1px solid var(--line)}.mobile-nav summary{cursor:pointer;font-weight:750;color:var(--gold)}.mobile-links{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-top:10px}.content{padding:0 14px 22px}.topbar{height:auto;min-height:72px;flex-wrap:wrap;gap:10px;padding:12px 0;margin-bottom:15px}.search{max-width:none;width:100%;flex-basis:100%}.hero{padding:19px}.hero-emblem{display:none}.grid{gap:10px}.tile{padding:13px;min-height:180px}.tile h3{font-size:14px}.tile p{font-size:12px}.pill{padding:4px 6px;font-size:10px}.module-icon{width:35px;height:35px;font-size:19px}.tile-head{align-items:flex-start}.tile .button{padding:8px;font-size:12px}.stat{padding:10px}.stat strong{font-size:17px}.stats{gap:8px}.login{margin:8vh 14px}}@media(max-width:370px){.grid{grid-template-columns:1fr}}
 `;
 const layout=(title,body)=>'<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>'+esc(title)+' | Kings Gaming</title><style>'+css+'</style></head><body><main>'+body+'</main></body></html>';
-const login=(error='')=>layout('Owner sign in','<section class="card login"><div class="brand">♛ FORGOTTEN KINGS GAMING</div><h1>Command Center</h1><p>Owner access only. Run <b>/kings-dashboard</b> in your Discord server to generate a private, one-time login code. It expires in two minutes.</p>'+(error?'<p class="notice">'+esc(error)+'</p>':'')+'<form method="post" action="/login"><label for="code">One-time code</label><input id="code" name="code" type="text" maxlength="48" autocomplete="off" autocapitalize="off" spellcheck="false" required><button class="primary">Sign in to Kings Gaming</button></form><p class="footer">Never enter your Discord password or bot token here.</p></section>');
+const login=(error='')=>layout('Dashboard sign in','<section class="card login"><div class="brand">♛ FORGOTTEN KINGS GAMING</div><h1>Command Center</h1><p>Owner or Dashboard Access role required. Run <b>/kings-dashboard</b> in your Discord server to generate a private, one-time login code. It expires in two minutes.</p>'+(error?'<p class="notice">'+esc(error)+'</p>':'')+'<form method="post" action="/login"><label for="code">One-time code</label><input id="code" name="code" type="text" maxlength="48" autocomplete="off" autocapitalize="off" spellcheck="false" required><button class="primary">Sign in to Kings Gaming</button></form><p class="footer">Never enter your Discord password or bot token here.</p></section>');
 const link=(id)=>id==='all'?'/':'/?view='+encodeURIComponent(id);
 const btn=(action,csrf,channels=[],view='all')=>{
  const a=actions[action];
@@ -117,19 +119,19 @@ const btn=(action,csrf,channels=[],view='all')=>{
 };
 const navItem=(m,view)=>'<a class="navlink '+(view===m.id?'active':'')+'" href="'+link(m.id)+'"><span class="navicon">'+esc(m.icon)+'</span>'+esc(m.title)+'<span class="dot '+(m.state==='ready'?'ready':'')+'" aria-hidden="true"></span></a>';
 const tile=m=>'<article class="tile '+m.state+'"><div class="tile-head"><div class="module-icon" aria-hidden="true">'+esc(m.icon)+'</div><span class="pill '+m.state+'">'+(m.state==='ready'?'Available':'Planned')+'</span></div><h3>'+esc(m.title)+'</h3><p>'+esc(m.desc)+'</p><a class="button" href="'+link(m.id)+'">'+(m.state==='ready'?'⚙ Open settings':'View details')+' →</a></article>';
-const dashboard=(g,session,result='',requested='all',query='')=>{
+const dashboard=(g,session,member,result='',requested='all',query='')=>{
  const selected=moduleById(requested), group=groups.find(x=>x.id===requested), view=selected?.id||group?.id||'all';
- const csrf=session.csrf,channels=[...g.channels.cache.values()].filter(c=>c.type===0).sort((a,b)=>a.name.localeCompare(b.name));
+ const csrf=session.csrf,channels=[...g.channels.cache.values()].filter(c=>c.type===0&&(isOwner(session.userId)||c.permissionsFor(member)?.has(P.ViewChannel))).sort((a,b)=>a.name.localeCompare(b.name));
  const n=gameChoices.filter(name=>findRoleMatches(g,name).size===1).length,a=findPrivateLog(g,'activity'),l=findPrivateLog(g,'leave');
  const sidebar='<aside class="sidebar"><a class="logo" href="/"><span class="brandmark">♛</span>KINGS GAMING</a><div class="serverbox"><span class="server-avatar">♛</span>'+esc(g.name)+'</div><a class="navlink '+(view==='all'?'active':'')+'" href="/">▦ &nbsp; Dashboard</a>'+groups.map(gr=>'<details class="navgroup" '+(view==='all'||gr.id===view||selected?.group===gr.id?'open':'')+'><summary class="navtitle">'+esc(gr.label)+'</summary>'+groupModules.filter(m=>m.group===gr.id).map(m=>navItem(m,view)).join('')+'</details>').join('')+'</aside>';
  const mobile='<details class="mobile-nav"><summary>♛ Kings Gaming · Browse modules</summary><div class="mobile-links"><a class="navlink" href="/">Dashboard</a>'+groups.map(gr=>'<a class="navlink" href="'+link(gr.id)+'">'+esc(gr.label)+'</a>').join('')+'</div></details>';
- const top='<header class="topbar"><form class="search" method="get" action="/"><input name="q" aria-label="Search modules" maxlength="80" placeholder="Search plugins, settings and modules…" value="'+esc(query)+'"><button>Search</button></form><span class="badge">● CONNECTED · OWNER</span><form class="logout" method="post" action="/logout"><input type="hidden" name="csrf" value="'+esc(csrf)+'"><button>Sign out</button></form></header>';
+ const top='<header class="topbar"><form class="search" method="get" action="/"><input name="q" aria-label="Search modules" maxlength="80" placeholder="Search plugins, settings and modules…" value="'+esc(query)+'"><button>Search</button></form><span class="badge">● CONNECTED · '+(isOwner(session.userId)?'OWNER':'DASHBOARD ACCESS')+'</span><form class="logout" method="post" action="/logout"><input type="hidden" name="csrf" value="'+esc(csrf)+'"><button>Sign out</button></form></header>';
  const stats='<div class="stats"><div class="stat"><small>Server</small><strong>'+esc(g.name)+'</strong></div><div class="stat"><small>Members</small><strong>'+esc(g.memberCount??'—')+'</strong></div><div class="stat"><small>Game roles</small><strong>'+n+'/6</strong></div><div class="stat"><small>Private logs</small><strong>'+(Number(!!a)+Number(!!l))+'/2</strong></div></div>';
  const notice=result?'<div class="notice" role="status">'+esc(result)+'</div>':'';
  let body='';
  if(selected){
-   const controls=selected.actions.map(action=>btn(action,csrf,channels,selected.id)).join('');
-   const help=selected.id==='help'?'<p>Use <b>/kings-dashboard</b> for owner access, <b>/jtz-hub</b> for member access. Bot permissions, channel visibility and role hierarchy are still managed in Discord. <b>/jtz-logs status</b> checks the member intent and audit-log permission.</p>':'';
+   const controls=selected.actions.filter(action=>isOwner(session.userId)||delegateActions.has(actions[action].cmd+':'+actions[action].sub)).map(action=>btn(action,csrf,channels,selected.id)).join('');
+   const help=selected.id==='help'?'<p>Use <b>/kings-dashboard</b> for owner or Dashboard Access role sign-in, <b>/jtz-hub</b> for member access. Bot permissions, channel visibility and role hierarchy are still managed in Discord. <b>/jtz-logs status</b> checks the member intent and audit-log permission.</p>':'';
    body='<p><a href="'+link(selected.group)+'">← '+esc(groups.find(x=>x.id===selected.group).label)+'</a></p><div class="detail-head"><div class="module-icon">'+esc(selected.icon)+'</div><div><h1>'+esc(selected.title)+'</h1><p>'+esc(selected.desc)+'</p></div></div>'+notice+'<div class="detail-grid"><section class="card"><h2>'+ (selected.state==='ready'?'Module settings':'Planned module')+'</h2>'+ (selected.state==='ready'?(controls||help):'<p>This module is a roadmap item. It is not enabled, and there are no active controls yet.</p>')+'</section><section class="card"><h2>Module status</h2><p><span class="pill '+selected.state+'">'+(selected.state==='ready'?'Available to configure':'Not implemented yet')+'</span></p><p>'+ (selected.state==='ready'?'Actions use the same guarded Discord commands. Existing permissions stay unchanged except the specific operation you confirm.':'Future features will be added here when they are built and tested.')+'</p>'+ (selected.id==='logs'||selected.id==='departures'?'<p>Private log destinations: '+(a?'activity ready':'activity missing')+' · '+(l?'departures ready':'departures missing')+'.</p>':'')+(selected.id==='hub'?'<p>Members open <b>/jtz-hub</b> in Discord. The verification requirement remains in place. Game profile and live server integrations are planned.</p>':'')+(selected.id==='honeypot'?'<p>Test mode only from this dashboard. Automatic punishment is not enabled by these controls.</p>':'')+'</section></div>';
  }else{
    const hero='<div class="hero"><div><div class="brand">FORGOTTEN KINGS GAMING</div><h1>Command Center</h1><p>One dashboard for your community. Configure the tools you need, review live status, and keep your existing Discord layout.</p></div><div class="hero-emblem" aria-hidden="true">♛</div></div>';
@@ -137,7 +139,7 @@ const dashboard=(g,session,result='',requested='all',query='')=>{
    const search=query.toLowerCase().trim(), shown=groupModules.filter(m=>(!group||m.group===group.id)&&(!search||[m.title,m.desc,groups.find(x=>x.id===m.group).label].join(' ').toLowerCase().includes(search)));
    body=hero+stats+notice+'<h2>'+(search?'Search results':'Modules')+'</h2>'+tabs+(search?'<p>'+shown.length+' matching module'+(shown.length===1?'':'s')+' for “'+esc(query)+'”. <a href="/">Clear search</a></p>':'')+(shown.length?groups.map(gr=>{const cards=shown.filter(m=>m.group===gr.id);return cards.length?'<section class="section"><h2>'+esc(gr.label)+'</h2><div class="grid">'+cards.map(tile).join('')+'</div></section>':'';}).join(''):'<section class="card"><p>No modules match your search.</p><a href="/">Browse all modules</a></section>');
  }
- return layout(selected?.title||'Admin dashboard',mobile+'<div class="shell">'+sidebar+'<div class="content">'+top+body+'<p class="footer">Kings Gaming · Private owner dashboard. Planned modules do not run. No whole-server layout changes or automatic punishment.</p></div></div>');
+ return layout(selected?.title||'Admin dashboard',mobile+'<div class="shell">'+sidebar+'<div class="content">'+top+body+'<p class="footer">Kings Gaming · Private authorized dashboard. Planned modules do not run. No whole-server layout changes or automatic punishment.</p></div></div>');
 };
 const response=(res,status,body,headers={})=>{
  res.writeHead(status,{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','X-Frame-Options':'DENY','Referrer-Policy':'same-origin','Content-Security-Policy':"default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'; base-uri 'none' ",...headers});res.end(body);
@@ -149,29 +151,40 @@ const readForm=async req=>{
  let size=0,parts=[];for await(const part of req){size+=part.length;if(size>4096)throw Error('Form too large.');parts.push(part);}
  return new URLSearchParams(Buffer.concat(parts).toString('utf8'));
 };
-export const dashboardCommand={name:'kings-dashboard',description:'Owner-only browser dashboard sign-in',default_member_permissions:P.Administrator.toString()};
+export const dashboardCommand={name:'kings-dashboard',description:'Open your private authorized browser dashboard sign-in'};
 export function attachDashboard(client){
- const env=config();let issued=null,session=null,serverReady=false,busy=false,attemptWindow=0,attempts=0;
+ const env=config(),issued=new Map(),sessions=new Map();let serverReady=false,busy=false,attemptWindow=0,attempts=0;
  const guild=()=>client.guilds.cache.find(g=>isApproved(g.id));
- const owner=async g=>{const m=await g.members.fetch({user:ownerId,force:true});return m?.permissions.has(P.Administrator)?m:null;};
+ const prune=(map,now)=>{for(const [key,v] of map)if(v.expires<=now||(!isOwner(v.userId)&&v.revision!==accessRevision()))map.delete(key);};
+ const revokeUser=(map,userId)=>{for(const [key,v] of map)if(v.userId===userId)map.delete(key);};
+ const sessionFor=(req,now)=>{prune(sessions,now);const cookie=cookieOf(req);return /^[0-9a-f]{48}$/.test(cookie)?sessions.get(cookie):null;};
+ const stillValid=(map,item)=>!!item&&map.get(item.id)===item&&item.expires>Date.now()&&(isOwner(item.userId)||item.revision===accessRevision());
  client.on('interactionCreate',async i=>{
   if(!i.isChatInputCommand()||i.commandName!=='kings-dashboard')return;
-  if(!i.inGuild()||!isApproved(i.guildId)||!isOwner(i.user.id)||!i.memberPermissions?.has(P.Administrator))return i.reply({content:'Owner only.',flags:64});
-  if(!env||!serverReady)return i.reply({content:'Dashboard is not active. Activate Bot-Hosting Domains, set KINGS_DASHBOARD_URL to your HTTPS origin, and restart the bot.',flags:64});
-  issued={code:random(),expires:Date.now()+CODE_MS};
-  return i.reply({content:'**Kings Gaming dashboard**\nOpen '+env.origin+'\nPaste this one-time code on the sign-in page: `'+issued.code+'`\nExpires in 2 minutes. Keep it private; never share your bot token.',flags:64,allowedMentions:{parse:[]}});
+  if(!i.inGuild()||!isApproved(i.guildId))return i.reply({content:'Dashboard is only available in Forgotten Kings Gaming.',flags:64});
+  await i.deferReply({flags:64});
+  const member=await dashboardMember(i.guild,i.user.id);
+  if(!member)return i.editReply('Dashboard access required. Ask the owner for the Dashboard Access role.');
+  if(!env||!serverReady)return i.editReply('Dashboard is not active. Ask the owner to check the Bot-Hosting HTTPS domain.');
+  const now=Date.now();
+  prune(issued,now);revokeUser(issued,i.user.id);
+  if(issued.size>=32)return i.editReply('Too many pending sign-ins. Try again shortly.');
+  const code=random();
+  issued.set(code,{userId:i.user.id,revision:accessRevision(),expires:now+CODE_MS});
+  return i.editReply({content:'**Kings Gaming dashboard**\nOpen '+env.origin+'\nPaste your one-time code: `'+code+'`\nExpires in 2 minutes. Keep it private; never share your bot token.',allowedMentions:{parse:[]}});
  });
  if(!env)return;
  const server=createServer({maxHeaderSize:8192,requestTimeout:120000},async(req,res)=>{
   try{
    if(req.headers.host!==env.host)return response(res,421,'Invalid host.');
    const url=new URL(req.url,env.origin);if(url.origin!==env.origin||url.search.length>512||(url.search&&(req.method!=='GET'||url.pathname!=='/')))return response(res,400,'Invalid request.');
-   const now=Date.now(),g=guild();
+   const now=Date.now(),g=guild(),session=sessionFor(req,now);
    if(req.method==='GET'&&url.pathname==='/'){
-    if(!session||session.expires<=now||!same(cookieOf(req),session.id))return response(res,200,login());
-    if(!g||!await owner(g))return response(res,503,login('Owner account or bot connection is unavailable.'));
+    if(!session)return response(res,200,login());
+    const member=await dashboardMember(g,session.userId);
+    if(!member||!stillValid(sessions,session)){sessions.delete(session.id);return response(res,403,login('Dashboard access expired or was removed.'),{'Set-Cookie':sessionCookie('',0)});}
     const view=(url.searchParams.get('view')||'all').slice(0,50),query=(url.searchParams.get('q')||'').slice(0,80);
-    return response(res,200,dashboard(g,session,'',view,query));
+    return response(res,200,dashboard(g,session,member,'',view,query));
    }
    if(req.method!=='POST'||!['/login','/logout','/action'].includes(url.pathname))return response(res,404,'Not found.');
    if(req.headers.origin!==env.origin)return response(res,403,layout('Sign-in request rejected','<section class="card login"><h1>Open a fresh page</h1><p>This form did not originate from the configured HTTPS dashboard. Open the dashboard again, then get a fresh one-time code from Discord.</p><p><a href="/">Return to dashboard</a></p></section>'));
@@ -179,30 +192,45 @@ export function attachDashboard(client){
    if(url.pathname==='/login'){
     if(now-attemptWindow>60000){attemptWindow=now;attempts=0;}
     if(++attempts>20)return response(res,429,login('Too many attempts. Try again in a minute.'));
-    if(!issued||issued.expires<=now||!same(form.get('code')?.trim(),issued.code))return response(res,403,login('Invalid or expired code. Run /kings-dashboard for a fresh code.'));
-    // Consume synchronously before awaiting Discord to prevent replay.
-    issued=null;
-    if(!g||!await owner(g))return response(res,503,login('Owner account or bot connection is unavailable.'));
-    session={id:random(),csrf:random(),expires:Date.now()+SESSION_MS};
-    return response(res,303,'Redirecting…',{'Set-Cookie':sessionCookie(session.id,SESSION_MS/1000),Location:'/'});
+    prune(issued,Date.now());
+    const code=form.get('code')?.trim(),entry=/^[0-9a-f]{48}$/.test(code||'')?issued.get(code):null;
+    if(!entry)return response(res,403,login('Invalid or expired code. Run /kings-dashboard for a fresh code.'));
+    // Consume synchronously before awaiting Discord: each code is one-use and identity-bound.
+    issued.delete(code);
+    const member=await dashboardMember(g,entry.userId);
+    if(!member||entry.expires<=Date.now()||(!isOwner(entry.userId)&&entry.revision!==accessRevision()))return response(res,403,login('Dashboard access is unavailable or was removed.'));
+    prune(sessions,Date.now());
+    revokeUser(sessions,entry.userId);
+    if(sessions.size>=32)return response(res,429,login('Too many active sessions. Try again shortly.'));
+    const newSession={id:random(),csrf:random(),userId:entry.userId,revision:entry.revision,expires:Date.now()+SESSION_MS};
+    sessions.set(newSession.id,newSession);
+    return response(res,303,'Redirecting…',{'Set-Cookie':sessionCookie(newSession.id,SESSION_MS/1000),Location:'/'});
    }
-   if(!session||session.expires<=now||!same(cookieOf(req),session.id)||!same(form.get('csrf'),session.csrf))return response(res,403,login('Session expired. Sign in again.'));
-   if(url.pathname==='/logout'){session=null;return response(res,303,'Signed out.',{'Set-Cookie':sessionCookie('',0),Location:'/'});}
+   if(!session||!same(form.get('csrf'),session.csrf)||!stillValid(sessions,session))return response(res,403,login('Session expired. Sign in again.'));
+   if(url.pathname==='/logout'){sessions.delete(session.id);return response(res,303,'Signed out.',{'Set-Cookie':sessionCookie('',0),Location:'/'});}
    const act=Object.hasOwn(actions,form.get('action'))?actions[form.get('action')]:null;
    if(!act||(act.write&&form.get('confirm')!=='yes'))return response(res,400,'Confirm an available action.');
-   if(!g)return response(res,503,'Bot is disconnected.');
-   const member=await owner(g);if(!member)return response(res,403,'Owner access required.');
-   if(busy)return response(res,409,dashboard(g,session,'Another dashboard action is running. Try again shortly.'));
+   const delegated=!isOwner(session.userId);
+   if(delegated&&!delegateActions.has(act.cmd+':'+act.sub))return response(res,403,'Only the original owner can run this action.');
+   const member=await dashboardMember(g,session.userId);
+   if(!member||!stillValid(sessions,session)){sessions.delete(session.id);return response(res,403,login('Dashboard access expired or was removed.'),{'Set-Cookie':sessionCookie('',0)});}
+   if(busy)return response(res,409,dashboard(g,session,member,'Another dashboard action is running. Try again shortly.'));
    busy=true;
    try{
     let channel=null;
-    if(act.channel){await g.channels.fetch();channel=g.channels.cache.get(form.get('channel'));if(!channel||channel.type!==0)return response(res,400,'Select a valid text channel.');}
+    if(act.channel){
+     await g.channels.fetch();channel=g.channels.cache.get(form.get('channel'));
+     if(!channel||channel.type!==0||(delegated&&!channel.permissionsFor(member)?.has(P.ViewChannel)))return response(res,400,'Select a visible text channel.');
+    }
+    // Revalidate after channel fetch and before an action. Always keep actual actor identity.
+    const verified=act.channel?await dashboardMember(g,session.userId):member;
+    if(!verified||!stillValid(sessions,session))return response(res,403,login('Dashboard access expired or was removed.'));
     let result='Action completed.';
     const reply=async v=>{result=typeof v==='string'?v:String(v?.content||'Action completed.');};
-    // Use the same validated command handlers; never dispatch arbitrary commands or accept arbitrary guild IDs.
-    const i={guild:g,guildId:g.id,user:{id:ownerId},memberPermissions:member.permissions,channel,commandName:act.cmd,options:{getSubcommand:()=>act.sub},inGuild:()=>true,isChatInputCommand:()=>true,isButton:()=>false,isStringSelectMenu:()=>false,isModalSubmit:()=>false,deferred:false,replied:false,deferReply:async()=>{i.deferred=true;},reply,editReply:reply};
-    await act.fn(client,i);
-    return response(res,200,dashboard(g,session,result,moduleForAction(form.get('action'),form.get('view'))));
+    const i={guild:g,guildId:g.id,user:{id:session.userId},memberPermissions:verified.permissions,channel,commandName:act.cmd,options:{getSubcommand:()=>act.sub},inGuild:()=>true,isChatInputCommand:()=>true,isButton:()=>false,isStringSelectMenu:()=>false,isModalSubmit:()=>false,deferred:false,replied:false,deferReply:async()=>{i.deferred=true;},reply,editReply:reply};
+    if(delegated)await invokeDashboardAction(i,()=>act.fn(client,i));else await act.fn(client,i);
+    if(act.write)await postPrivateLog(g,'activity','**🛠 Dashboard action requested**\nActor: <@'+session.userId+'> ('+session.userId+')\nAction: '+act.label+(channel?' in <#'+channel.id+'>':'')+'\nCheck corresponding Discord audit events for the outcome.');
+    return response(res,200,dashboard(g,session,verified,result,moduleForAction(form.get('action'),form.get('view'))));
    }finally{busy=false;}
   }catch(e){console.error('Kings dashboard request failed:',e.message);if(!res.headersSent)response(res,500,'Request failed. Check the bot console.');else res.end();}
  });

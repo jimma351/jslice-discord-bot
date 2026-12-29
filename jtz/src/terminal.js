@@ -1,3 +1,4 @@
+import {isDelegatedDashboardAction} from './dashboard-auth.js';
 import {ActionRowBuilder,ButtonBuilder,ButtonStyle,EmbedBuilder,StringSelectMenuBuilder,PermissionFlagsBits,MessageFlags} from 'discord.js';
 
 import {isApproved,isOwner,bioUrl} from './config.js';
@@ -64,7 +65,7 @@ export async function handleTerminal(client,i){
   if(!open&&!panel&&!btn&&!menu)return;
   try{
    if(panel){
-    if(!isOwner(i.user.id))return i.reply({content:'JTZ management is owner-only.',flags:64});
+    if(!isOwner(i.user.id)&&!isDelegatedDashboardAction(i))return i.reply({content:'JTZ management is owner-only.',flags:64});
     await i.deferReply({flags:MessageFlags.Ephemeral});
     await i.channel.send({embeds:[new EmbedBuilder().setTitle('FORGOTTEN KINGS GAMING HUB').setColor(0x22d3ee).setDescription('Your personalized gaming hub. Open your dashboard, private support tickets, events, and developer tools. The terminal is private to each member.')],components:[new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId('jtzv2_open').setLabel('Open My Terminal').setStyle(ButtonStyle.Primary))]});
     return i.editReply({content:'Forgotten Kings Gaming Hub launch panel posted.'});

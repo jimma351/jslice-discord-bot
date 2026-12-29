@@ -4,6 +4,7 @@ import { attachRoles, roleCommand, switchGameRoles } from './king-roles.js';
 import { attachVerification, verifyCommand } from './verification.js';
 import {attachLogs, logsCommand, contentLogChannels} from './logs.js';
 import {attachDashboard, dashboardCommand} from './dashboard.js';
+import {attachDashboardAccess,accessCommand} from './dashboard-access.js';
 import { styledCategory } from './restyle.js';
 import { attachSecurity, securityCommand } from './security.js';
 import { attachWelcome, welcomeCommand } from './welcome.js';
@@ -22,8 +23,9 @@ attachCustoms(client);
 attachRoles(client);
 attachVerification(client);
 attachLogs(client);
+attachDashboardAccess(client);
 attachDashboard(client);
-const commands=[securityCommand,welcomeCommand,honeypotCommand,ticketCommand,terminalCommand,terminalAdminCommand,customsCommand,roleCommand,verifyCommand,logsCommand,dashboardCommand];
+const commands=[securityCommand,welcomeCommand,honeypotCommand,ticketCommand,terminalCommand,terminalAdminCommand,customsCommand,roleCommand,verifyCommand,logsCommand,dashboardCommand,accessCommand];
 const retiredLayoutCommands=new Set(['jtz-setup','jtz-rebuild','jtz-restyle','jtz-lockdown']);
 async function registerGuild(guild) {
  if (!isApproved(guild.id) || client.user?.id !== clientId) return;
