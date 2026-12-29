@@ -26,10 +26,36 @@ export async function postPrivateLog(guild,kind,content){
  if(!guild.members.me)await guild.members.fetchMe().catch(()=>null);
  const channel=findPrivateLog(guild,kind);
  if(!channel)return false;
- try{await channel.send({content:String(content).slice(0,1900),allowedMentions:{parse:[]}});return true;}
+ try{await channel.send({content:String(content).slice(0,1900),allowedMentions:{parse:[]},flags:4});return true;}
  catch(e){console.error('Kings Gaming log:',e.message);return false;}
 }
 export const logsCommand={name:'jtz-logs',description:'Set up private Discord activity and member departure logging',default_member_permissions:P.Administrator.toString(),options:[{type:1,name:'setup',description:'Create only the two private logging channels'},{type:1,name:'status',description:'Show logging destinations and permission requirements'}]};
+
+const messageLogWindows=new Map();
+// Content logging is optional and limited to explicitly selected community channels.
+// Discord's Message Content Intent must be enabled in the Developer Portal first.
+export const contentLogChannels=new Set((process.env.JTZ_LOG_MESSAGE_CONTENT_CHANNELS||'').split(',').map(s=>s.trim()).filter(s=>/^\d{17,20}$/.test(s)));
+const messageSource=(g,ch)=>guard(g)&&ch?.guild?.id===g.id&&!Object.values(names).includes(ch.name)&&!Object.keys(names).some(k=>ch.topic===marker(k));
+const contentAllowed=(g,ch)=>messageSource(g,ch)&&contentLogChannels.has(ch.id)&&[ChannelType.GuildText,ChannelType.GuildAnnouncement].includes(ch.type)&&!(/ticket|staff|admin|executive|private|log/i.test(ch.name||'')||/ticket owner|ticket id|staff only|private/i.test(ch.topic||''));
+const excerpt=(s,max=650)=>String(s??'').replace(/[\u0000-\u001f\u007f-\u009f]/g,' ').slice(0,max).replace(/[<>&]/g,c=>({'<':'‹','>':'›','&':'＆'}[c])).replace(/[\\`*_~|\[\]#]/g,c=>'\\'+c).trim();
+const channelLine=ch=>'Channel: <#'+ch.id+'>';
+const textLine=(g,ch,msg,prefix='Text: ',max=650)=>contentAllowed(g,ch)?'\n'+prefix+(msg.partial?'Unavailable (not cached)':excerpt(msg.content,max)||'[No text available]')+(msg.attachments?.size?' | Attachments: '+msg.attachments.size+' (not copied)':''):'';
+function logMessageEvent(g,content){
+ const key=g.id;
+ let w=messageLogWindows.get(key);
+ if(!w){
+  w={count:0,skipped:0};
+  messageLogWindows.set(key,w);
+  const timer=setTimeout(()=>{
+   messageLogWindows.delete(key);
+   if(w.skipped)void postPrivateLog(g,'activity','**Additional message edit/delete events:** '+w.skipped+' (burst rate limit) | '+time());
+  },10000);
+  timer.unref?.();
+ }
+ if(++w.count>25){w.skipped++;return;}
+ return postPrivateLog(g,'activity',content);
+}
+
 const label=action=>AuditLogEvent[action]?.replace(/([a-z])([A-Z])/g,'$1 $2')||'Audit action '+action;
 export function attachLogs(client){
  client.on('guildAuditLogEntryCreate',(entry,guild)=>{
@@ -58,6 +84,28 @@ export function attachLogs(client){
   const targets=[...users.slice(0,15).map(id=>'<@'+id+'>'),...roles.slice(0,15).map(id=>'<@&'+id+'>'),...(everyone?['everyone/here']:[])].join(', ');
   return postPrivateLog(msg.guild,'activity','**🔔 Mention detected**\nFrom:'+user(msg.author.id)+'\nMentioned: '+targets+(users.length>15||roles.length>15?' (additional mentions omitted)':'')+'\nChannel: <#'+msg.channelId+'> | [Message](https://discord.com/channels/'+msg.guild.id+'/'+msg.channelId+'/'+msg.id+') | '+time());
  });
+
+ client.on('messageDelete',msg=>{
+  const g=msg.guild,ch=msg.channel;
+  if(!messageSource(g,ch)||msg.author?.id===clientId)return;
+  return logMessageEvent(g,'**🗑️ Message deleted**\nOriginal author:'+user(msg.author?.id)+'\n'+channelLine(ch)+'\nMessage ID: '+msg.id+textLine(g,ch,msg)+'\nDeleted: '+time()+'\nDeleter: not provided by this event; see matching moderator audit log if available.');
+ });
+ client.on('messageDeleteBulk',(messages,ch)=>{
+  const g=ch?.guild;
+  if(!messageSource(g,ch)||!messages.size)return;
+  const list=[...messages.values()].filter(m=>m.author?.id!==clientId);
+  if(!list.length)return;
+  const sample=list.slice(0,12).map(m=>m.id+(m.author?.id?' (author '+m.author.id+')':'')).join(', ');
+  const more=list.length>12?' (first 12 shown)':'';
+  const previews=contentAllowed(g,ch)?list.slice(0,3).map(m=>textLine(g,ch,m,'Text '+m.id+': ',150)).join('')+(list.length>3?'\nAdditional text omitted.':''):'';
+  return logMessageEvent(g,'**🗑️ Bulk message deletion**\n'+list.length+' message(s) deleted. '+channelLine(ch)+'\nMessage IDs: '+sample+more+previews+'\nDeleted: '+time()+'\nSee moderator audit log for actor if available.');
+ });
+ client.on('messageUpdate',(before,after)=>{
+  const g=after.guild,ch=after.channel;
+  // An embed refresh is not a message edit. Uncached previous edits cannot be reliably distinguished.
+  if(!messageSource(g,ch)||after.author?.id===clientId||before.partial||!after.editedTimestamp||before.editedTimestamp===after.editedTimestamp)return;
+  return logMessageEvent(g,'**✏️ Message edited**\nAuthor:'+user(after.author?.id||before.author?.id)+'\n'+channelLine(ch)+'\nMessage ID: '+after.id+textLine(g,ch,before,'Before: ',500)+textLine(g,ch,after,'After: ',500)+'\nEdited: <t:'+Math.floor(after.editedTimestamp/1000)+':F> | [Message](https://discord.com/channels/'+g.id+'/'+ch.id+'/'+after.id+')');
+ });
  client.on('interactionCreate',i=>handleLogs(client,i));
 }
 export async function handleLogs(client,i){
@@ -83,7 +131,7 @@ export async function handleLogs(client,i){
     }
    }
    const a=findPrivateLog(g,'activity'),l=findPrivateLog(g,'leave');
-   return i.editReply('**Kings Gaming log status**\nActivity: '+(a?a.toString():'missing or not private')+'\nMember departures: '+(l?l.toString():'missing or not private')+'\nView Audit Log: '+(me.permissions.has(P.ViewAuditLog)?'enabled':'missing; grant this permission for moderation actions')+'\nServer Members Intent: '+(process.env.JTZ_MEMBER_EVENTS==='true'?'requested by bot':'OFF; enable in Developer Portal and set JTZ_MEMBER_EVENTS=true in host variables, then restart')+'\nMention logging uses mention metadata only. No automatic punishment. Only owner/bot explicitly have access; Discord Administrator bypasses channel restrictions.');
+   return i.editReply('**Kings Gaming log status**\nActivity: '+(a?a.toString():'missing or not private')+'\nMember departures: '+(l?l.toString():'missing or not private')+'\nView Audit Log: '+(me.permissions.has(P.ViewAuditLog)?'enabled':'missing; grant this permission for moderation actions')+'\nServer Members Intent: '+(process.env.JTZ_MEMBER_EVENTS==='true'?'requested by bot':'OFF; enable in Developer Portal and set JTZ_MEMBER_EVENTS=true in host variables, then restart')+'\nMessage deletions and bulk deletions: enabled (including uncached IDs). Edits: enabled for previously cached messages. Original text: '+(contentLogChannels.size?'requested in '+contentLogChannels.size+' selected community channel(s); requires Message Content Intent':'OFF; metadata only. Set JTZ_LOG_MESSAGE_CONTENT_CHANNELS to comma-separated community channel IDs and enable Message Content Intent to include available text')+'\nNo normal-message archive. Mention logging uses metadata only. No automatic punishment. Only owner/bot explicitly have access; Discord Administrator bypasses channel restrictions.');
   }catch(e){console.error('Kings Gaming logs:',e.message);return i.editReply('Log setup stopped: '+e.message);}
   finally{setupRunning.delete(g.id);}
 }

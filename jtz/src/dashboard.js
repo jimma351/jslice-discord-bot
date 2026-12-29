@@ -45,7 +45,7 @@ const groups=[
   ['welcome','👋','Welcome & Goodbye','Welcome new members and track departures.','ready',['welcome-setup','logs-status','logs-setup']],
   ['verify','🛡','Verification','Offer a private challenge before members access the gaming hub.','ready',['verify-setup','verify-panel']],
   ['roles','🎭','Game Roles','Add approved roles and let verified players choose their games.','ready',['roles-preview','roles-apply']],
-  ['logs','📋','Activity & Security','Audit changes, mentions, moderation events and member departures.','ready',['logs-status','logs-setup']],
+  ['logs','📋','Activity & Security','Audit changes, deleted/edited messages, mentions and moderation events.','ready',['logs-status','logs-setup']],
   ['moderation','⚖','Moderator','Manual moderation commands and configurable automatic filters.','planned'],
   ['levels','🏆','Levels & Ranks','Earn XP, unlock ranks, and display a leaderboard.','planned'],
   ['achievements','🏅','Achievements','Celebrate community milestones.','planned'],
