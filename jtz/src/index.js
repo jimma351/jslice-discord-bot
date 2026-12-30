@@ -2,7 +2,7 @@ import { Client, GatewayIntentBits, Partials, PermissionFlagsBits, ChannelType, 
 import { token, clientId, botName, isApproved, isOwner } from './config.js';
 import { attachRoles, roleCommand, switchGameRoles } from './king-roles.js';
 import { attachVerification, verifyCommand } from './verification.js';
-import {attachLogs, logsCommand, contentLogChannels} from './logs.js';
+import {attachLogs, logsCommand, contentLoggingEnabled} from './logs.js';
 import {attachDashboard, dashboardCommand} from './dashboard.js';
 import {attachDashboardAccess,accessCommand} from './dashboard-access.js';
 import {attachInvites,inviteCommand,memberInviteCommand} from './invites.js';
@@ -14,7 +14,7 @@ import { attachTickets, ticketCommand } from './tickets.js';
 import { attachTerminal, terminalCommand, terminalAdminCommand } from './terminal.js';
 import { attachCustoms, customsCommand } from './customs.js';
 if (!token) throw new Error('DISCORD_TOKEN is required');
-const client = new Client({intents:[GatewayIntentBits.Guilds,GatewayIntentBits.GuildMessages,GatewayIntentBits.GuildModeration,...(contentLogChannels.size?[GatewayIntentBits.MessageContent]:[]),...(process.env.JTZ_MEMBER_EVENTS==='true'?[GatewayIntentBits.GuildMembers]:[])],partials:[Partials.Message]});
+const client = new Client({intents:[GatewayIntentBits.Guilds,GatewayIntentBits.GuildMessages,GatewayIntentBits.GuildModeration,GatewayIntentBits.GuildVoiceStates,...(contentLoggingEnabled?[GatewayIntentBits.MessageContent]:[]),...(process.env.JTZ_MEMBER_EVENTS==='true'?[GatewayIntentBits.GuildMembers]:[])],partials:[Partials.Message]});
 attachSecurity(client);
 attachWelcome(client);
 attachHoneypot(client);
