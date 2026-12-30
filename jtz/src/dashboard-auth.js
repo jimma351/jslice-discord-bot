@@ -7,7 +7,7 @@ export const delegateActions=new Set([
  'jtz-roles:preview','jtz-roles:apply','jtz-verify:setup','jtz-verify:panel',
  'jtz-logs:status','jtz-logs:setup','jtz-tickets:status','jtz-tickets:panel',
  'jtz-customs:preview','jtz-customs:apply','jtz-customs:archive-legacy',
- 'jtz-welcome:setup','jtz-honeypot:preview','jtz-honeypot:setup','jtz-honeypot:disarm','jtzv2-panel:panel'
+ 'jtz-welcome:setup','jtz-honeypot:preview','jtz-honeypot:setup','jtz-honeypot:disarm','jtzv2-panel:panel','jtz-invites:status','jtz-invites:leaderboard'
 ]);
 export const isDelegatedDashboardAction=i=>active.has(i);
 export const canManage=i=>isDelegatedDashboardAction(i)||(isOwner(i.user?.id)&&i.memberPermissions?.has(P.Administrator));

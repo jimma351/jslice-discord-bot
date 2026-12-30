@@ -5,6 +5,7 @@ import {isApproved,isOwner,ownerId} from './config.js';
 import {handleRoles,findRoleMatches,gameChoices} from './king-roles.js';
 import {handleVerification} from './verification.js';
 import {handleLogs,findPrivateLog,postPrivateLog} from './logs.js';
+import {handleInvites,inviteTrackerSummary} from './invites.js';
 import {dashboardMember,accessRevision} from './dashboard-access.js';
 import {delegateActions,invokeDashboardAction} from './dashboard-auth.js';
 import {handleCustoms} from './customs.js';
@@ -24,6 +25,10 @@ const config=()=>{
  }catch{return null;}
 };
 const actions={
+ 'invites-status':{cmd:'jtz-invites',sub:'status',fn:handleInvites,label:'Check invite tracker status'},
+ 'invites-enable':{cmd:'jtz-invites',sub:'enable',fn:handleInvites,label:'Enable invite tracking',write:true},
+ 'invites-disable':{cmd:'jtz-invites',sub:'disable',fn:handleInvites,label:'Pause invite tracking',write:true},
+ 'invites-leaderboard':{cmd:'jtz-invites',sub:'leaderboard',fn:handleInvites,label:'View referral leaderboard'},
  'roles-preview':{cmd:'jtz-roles',sub:'preview',fn:handleRoles,label:'Preview roles'},
  'roles-apply':{cmd:'jtz-roles',sub:'apply',fn:handleRoles,label:'Add missing roles',write:true},
  'verify-setup':{cmd:'jtz-verify',sub:'setup',fn:handleVerification,label:'Create verification channel',write:true},
@@ -59,7 +64,7 @@ const groups=[
   ['tickets','🎫','Ticketing','Set up private department support and review routing.','ready',['tickets-status','tickets-panel']],
   ['automations','⚙','Automations','Configure workflows that respond to Discord events.','planned'],
   ['commands','⌘','Custom Commands','Create your own slash-command responses.','planned'],
-  ['invites','↗','Invite Tracker','Track member invites and referrals.','planned'],
+  ['invites','↗','Invite Tracker','Track attributed member referrals, departures and invite rankings.','ready',['invites-status','invites-enable','invites-disable','invites-leaderboard']],
   ['warnings','⚠','Warning System','Record moderation warnings and review history.','planned'],
   ['suggestions','💡','Suggestion Box','Collect and vote on community suggestions.','planned'],
   ['departures','↪','Member Leave Tracker','Review and create the private departure log.','ready',['logs-status','logs-setup']]
@@ -131,8 +136,10 @@ const dashboard=(g,session,member,result='',requested='all',query='')=>{
  let body='';
  if(selected){
    const controls=selected.actions.filter(action=>isOwner(session.userId)||delegateActions.has(actions[action].cmd+':'+actions[action].sub)).map(action=>btn(action,csrf,channels,selected.id)).join('');
+   const inviteStats=selected.id==='invites'?inviteTrackerSummary():null;
+   const inviteInfo=inviteStats?'<p><b>Tracking:</b> '+(inviteStats.enabled?(inviteStats.ready?'Enabled':'Waiting for baseline'):'Disabled')+'</p><p><b>Attributed referrals:</b> '+inviteStats.credited+' · <b>Active (observed):</b> '+inviteStats.active+' · <b>Unattributed:</b> '+inviteStats.unknown+'</p><p>Members can run <b>/kings-invites</b> for their own counts. Invite attribution begins after the owner enables tracking; Discord may not identify every invite.</p>':'';
    const help=selected.id==='help'?'<p>Use <b>/kings-dashboard</b> for owner or Dashboard Access role sign-in, <b>/jtz-hub</b> for member access. Bot permissions, channel visibility and role hierarchy are still managed in Discord. <b>/jtz-logs status</b> checks the member intent and audit-log permission.</p>':'';
-   body='<p><a href="'+link(selected.group)+'">← '+esc(groups.find(x=>x.id===selected.group).label)+'</a></p><div class="detail-head"><div class="module-icon">'+esc(selected.icon)+'</div><div><h1>'+esc(selected.title)+'</h1><p>'+esc(selected.desc)+'</p></div></div>'+notice+'<div class="detail-grid"><section class="card"><h2>'+ (selected.state==='ready'?'Module settings':'Planned module')+'</h2>'+ (selected.state==='ready'?(controls||help):'<p>This module is a roadmap item. It is not enabled, and there are no active controls yet.</p>')+'</section><section class="card"><h2>Module status</h2><p><span class="pill '+selected.state+'">'+(selected.state==='ready'?'Available to configure':'Not implemented yet')+'</span></p><p>'+ (selected.state==='ready'?'Actions use the same guarded Discord commands. Existing permissions stay unchanged except the specific operation you confirm.':'Future features will be added here when they are built and tested.')+'</p>'+ (selected.id==='logs'||selected.id==='departures'?'<p>Private log destinations: '+(a?'activity ready':'activity missing')+' · '+(l?'departures ready':'departures missing')+'.</p>':'')+(selected.id==='hub'?'<p>Members open <b>/jtz-hub</b> in Discord. The verification requirement remains in place. Game profile and live server integrations are planned.</p>':'')+(selected.id==='honeypot'?'<p>Test mode only from this dashboard. Automatic punishment is not enabled by these controls.</p>':'')+'</section></div>';
+   body='<p><a href="'+link(selected.group)+'">← '+esc(groups.find(x=>x.id===selected.group).label)+'</a></p><div class="detail-head"><div class="module-icon">'+esc(selected.icon)+'</div><div><h1>'+esc(selected.title)+'</h1><p>'+esc(selected.desc)+'</p></div></div>'+notice+'<div class="detail-grid"><section class="card"><h2>'+ (selected.state==='ready'?'Module settings':'Planned module')+'</h2>'+ (selected.state==='ready'?(controls||help):'<p>This module is a roadmap item. It is not enabled, and there are no active controls yet.</p>')+'</section><section class="card"><h2>Module status</h2><p><span class="pill '+selected.state+'">'+(selected.state==='ready'?'Available to configure':'Not implemented yet')+'</span></p><p>'+ (selected.state==='ready'?'Actions use the same guarded Discord commands. Existing permissions stay unchanged except the specific operation you confirm.':'Future features will be added here when they are built and tested.')+'</p>'+ (selected.id==='logs'||selected.id==='departures'?'<p>Private log destinations: '+(a?'activity ready':'activity missing')+' · '+(l?'departures ready':'departures missing')+'.</p>':'')+inviteInfo+(selected.id==='hub'?'<p>Members open <b>/jtz-hub</b> in Discord. The verification requirement remains in place. Game profile and live server integrations are planned.</p>':'')+(selected.id==='honeypot'?'<p>Test mode only from this dashboard. Automatic punishment is not enabled by these controls.</p>':'')+'</section></div>';
  }else{
    const hero='<div class="hero"><div><div class="brand">FORGOTTEN KINGS GAMING</div><h1>Command Center</h1><p>One dashboard for your community. Configure the tools you need, review live status, and keep your existing Discord layout.</p></div><div class="hero-emblem" aria-hidden="true">♛</div></div>';
    const tabs='<nav class="tabs" aria-label="Module categories"><a class="tab '+(view==='all'?'active':'')+'" href="/">All Modules</a>'+groups.map(gr=>'<a class="tab '+(view===gr.id?'active':'')+'" href="'+link(gr.id)+'">'+esc(gr.label)+'</a>').join('')+'</nav>';
