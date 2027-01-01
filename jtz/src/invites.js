@@ -7,7 +7,7 @@ import {isApproved,isOwner,personalGuildId} from './config.js';
 import {canManage} from './dashboard-auth.js';
 import {postPrivateLog} from './logs.js';
 
-const path=resolve(process.cwd(),'.kings-invites.json'),MAX_RECORDS=5000;
+const path=resolve(process.cwd(),'.viperz-invites.json'),MAX_RECORDS=5000;
 const idOk=id=>typeof id==='string'&&/^\d{17,20}$/.test(id);
 const countOk=n=>Number.isSafeInteger(n)&&n>=0;
 const memberEvents=()=>process.env.JTZ_MEMBER_EVENTS==='true';
@@ -21,7 +21,7 @@ try{
   records.set(row[0],{inviter:row[1].inviter,active:row[1].active});
  }
  state={guildId:raw.guildId,enabled:raw.enabled,since:countOk(raw.since)?raw.since:null,records};
-}catch(e){if(e.code!=='ENOENT'){storeError='Saved invite tracker file could not be read; no data was overwritten.';console.error('Kings invites: '+storeError);}}
+}catch(e){if(e.code!=='ENOENT'){storeError='Saved invite tracker file could not be read; no data was overwritten.';console.error('Viperz invites: '+storeError);}}
 async function save(next){
  if(storeError)throw Error(storeError);
  const tmp=path+'.'+randomBytes(8).toString('hex')+'.tmp';
@@ -30,7 +30,7 @@ async function save(next){
 }
 let baseline=null,trusted=false,lastIssue=null,serial=Promise.resolve(),pending=new Map(),processing=new Set(),departed=new Set(),timer=null;
 const inScope=g=>g&&isApproved(g.id);
-const run=fn=>{const work=serial.then(fn);serial=work.catch(e=>{lastIssue='Invite tracker operation failed. Check console and permissions.';console.error('Kings invite tracker:',e.message);});return work;};
+const run=fn=>{const work=serial.then(fn);serial=work.catch(e=>{lastIssue='Invite tracker operation failed. Check console and permissions.';console.error('Viperz invite tracker:',e.message);});return work;};
 async function capture(g){
  const me=await g.members.fetchMe();
  if(!me.permissions.has(P.ManageGuild))throw Error('Bot needs Manage Server (Manage Guild) to fetch invites.');
@@ -92,7 +92,7 @@ function board(g){
 async function start(g){
  if(!inScope(g)||!state.enabled||storeError)return;
  if(!memberEvents()){baseline=null;trusted=false;lastIssue='Enable Server Members Intent and JTZ_MEMBER_EVENTS=true, then restart.';return;}
- try{baseline=await capture(g);trusted=true;lastIssue=null;}catch(e){baseline=null;trusted=false;lastIssue=e.message;console.warn('Kings invite baseline:',e.message);}
+ try{baseline=await capture(g);trusted=true;lastIssue=null;}catch(e){baseline=null;trusted=false;lastIssue=e.message;console.warn('Viperz invite baseline:',e.message);}
 }
 const schedule=()=>{
  if(timer||!pending.size)return;
@@ -130,13 +130,13 @@ async function flush(){
   processing.clear();schedule();
  }
 }
-export const inviteCommand={name:'invite-tracker',description:'Manage Kings Gaming invite and referral tracking',default_member_permissions:P.Administrator.toString(),options:[
+export const inviteCommand={name:'invite-tracker',description:'Manage Viperz Gaming invite and referral tracking',default_member_permissions:P.Administrator.toString(),options:[
  {type:1,name:'status',description:'Check invite tracker and prerequisites'},
  {type:1,name:'enable',description:'Begin tracking future joins without changing roles or channels'},
  {type:1,name:'disable',description:'Pause tracking; keep saved referral counts'},
  {type:1,name:'leaderboard',description:'Show private invite leaderboard'}
 ]};
-export const memberInviteCommand={name:'invites',description:'View your own Kings Gaming invite referral count privately'};
+export const memberInviteCommand={name:'invites',description:'View your own Viperz Gaming invite referral count privately'};
 export async function handleInvites(client,i){
  if(!i.isChatInputCommand()||!['invite-tracker','invites'].includes(i.commandName)||!i.inGuild()||!isApproved(i.guildId))return;
  const own=i.commandName==='invites';
@@ -144,12 +144,12 @@ export async function handleInvites(client,i){
  await i.deferReply({flags:64});
  if(own){
   const r=leaderboard().find(x=>x.id===i.user.id)||{total:0,active:0};
-  return i.editReply('**Your Kings Gaming invites**\nTotal attributed members: '+r.total+'\nActive referrals (last observed): '+r.active+'\n'+help);
+  return i.editReply('**Your Viperz Gaming invites**\nTotal attributed members: '+r.total+'\nActive referrals (last observed): '+r.active+'\n'+help);
  }
  const action=i.options.getSubcommand();
  if(action==='status')return i.editReply(status());
  if(action==='leaderboard')return i.editReply(board(i.guild));
- if(!isOwner(i.user.id)||!i.memberPermissions?.has(P.Administrator))return i.editReply('Only the original owner may enable or disable tracking.');
+ if(!isOwner(i.user.id)||!i.memberPermissions?.has(P.Administrator))return i.editReply('Only an authorized owner may enable or disable tracking.');
  try{
   await run(async()=>{
    if(action==='enable'){

@@ -1,11 +1,9 @@
-# Kings Gaming — Forgotten Kings Gaming Discord bot
-Based on the existing JTZ bot. This branch targets only the confirmed Forgotten Kings Gaming guild (1584986500641202310). Old guilds and the original jtz-rebuild branch are untouched.
-- Railway root directory: /jtz, pre-deploy: npm run deploy (read-only authentication and invite check); start: npm start.
-- Set a fresh DISCORD_TOKEN for the existing Discord application. Do not commit it, share it in chat, or reuse unrotated Railway secrets.
-- Invite the application to the confirmed target guild before deploying. Start and verify /hub, then use /roles preview and other explicit owner commands for individual modules. Whole-server setup and bulk layout changes remain retired.
-- All active slash commands now use descriptive names without branding prefixes. Automatic layout changes and destructive rebuild remain disabled; individual management commands retain their existing authorization checks.
-- Old expired hub artwork replaced with target guild icon. Player Bio link hidden until a valid JTZ_PLAYER_BIO_URL is configured.
-- On startup, after confirming the expected Discord account and guild, bot username is updated to Kings Gaming. Discord application display name can also be updated in the Developer Portal.
-
-## Prepare Viperz migration
-This branch changes command names only. It is not ready for Viperz deployment until its correct guild ID, bot branding and state isolation have been confirmed. Do not deploy this branch to the old server by mistake. Existing component IDs, configuration keys, stored filenames, permission checks, and subcommands are preserved.
+# Viperz Gaming Discord bot
+The Viperz branch accepts only guild 379108176944955392. The designated bot owners are James (184870635854364672) and Bazkav (323106013081501700). Both use the existing owner checks; Discord permissions still apply. Other admins cannot bypass owner checks. Existing Dashboard Access role delegation requires new setup/binding in Viperz.
+- Bot-Hosting startup: `cd /home/container/jtz && npm install --omit=dev && npm run deploy && exec node src/index.js`. The deploy check authenticates the same existing application and confirms membership in the target guild.
+- Invite the existing app to Viperz before switching the host to the viperz-gaming branch. Do not pass the Discord bot token through chat or GitHub. Keep existing secret and dashboard HTTPS origin.
+- The 13 unprefixed commands are documented in COMMANDS.md. Registering commands only replaces the bot's own command list in the Viperz guild. No channel template/rebuild or verification/game role assignment. /roles preview inventories existing roles; Dashboard Access is the only role managed by this bot. Ticket departments route to the two owners until staff routing has been reviewed.
+- On confirmed startup the existing bot account is named Viperz Gaming. Developer Portal application display name/icon are separate; update them when artwork is approved.
+- State files .viperz-dashboard-access.json and .viperz-invites.json are new, local and ignored. No previous guild's binding, referrals, or logs are copied. Keep old .kings-* state files untouched.
+- Welcome posts and message text history are off by default for this guild; automatic honeypot bans are disabled entirely, even if the old deployment's variables remain. Enable only after owners agree and community rules disclose text logging. Set VPZ_WELCOME_ENABLED=true for welcome posts; VPZ_LOG_MESSAGE_CONTENT_CHANNELS to explicit community channel IDs for opt-in text logging. Member event intent still uses JTZ_MEMBER_EVENTS=true. The optional Player Bio integration is hidden until a Viperz-specific VPZ_PLAYER_BIO_URL is configured.
+- Existing channel names and permissions remain intact. Use /roles preview, /logs status, /dashboard-access status and /invite-tracker status to review before enabling any features.

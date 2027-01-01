@@ -212,7 +212,7 @@ export const customsCommand={name:'customs',description:'Manage the Jimbo Custom
 export function attachCustoms(client){client.on('interactionCreate',i=>handleCustoms(client,i));}
 export async function handleCustoms(client,i){
  if(!i.isChatInputCommand()||i.commandName!=='customs')return;
- if(!i.inGuild()||!isApproved(i.guildId)||!canManage(i))return i.reply({content:'Kings Gaming owner only, on the approved server.',flags:64});
+ if(!i.inGuild()||!isApproved(i.guildId)||!canManage(i))return i.reply({content:'Viperz Gaming owner only, on the approved server.',flags:64});
  if(running.has(i.guildId))return i.reply({content:'A Jimbo Customs action is running. Wait for the batch to finish.',flags:64});
  running.add(i.guildId);await i.deferReply({flags:64});
  try{
@@ -269,6 +269,6 @@ export async function handleCustoms(client,i){
   }
   const verified=await postsOf(forum),remaining=entries.filter(e=>!verified.has(e.name)).length;
   return i.editReply('**Jimbo Customs — '+forum.toString()+'**\n'+created+' new listings, '+(entries.length-remaining)+' / '+entries.length+' verified.'+(errors.length?'\nErrors: '+errors.slice(0,3).join(' | '):'')+(remaining?'\nRun /customs apply again to continue.':'\nCatalog complete. Review it, then run /customs archive-legacy to move the old car/truck forums without deleting posts.')+'\nBikes, ATVs, MLOs and other channels unchanged.');
- }catch(e){console.error('Kings Gaming Customs:',e.message);await i.editReply('Jimbo Customs stopped: '+e.message+'. Existing posts are preserved.').catch(()=>{});}
+ }catch(e){console.error('Viperz Gaming Customs:',e.message);await i.editReply('Jimbo Customs stopped: '+e.message+'. Existing posts are preserved.').catch(()=>{});}
  finally{running.delete(i.guildId);}
 }

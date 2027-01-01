@@ -1,4 +1,4 @@
-# Invite Tracker — Kings Gaming
+# Invite Tracker — Viperz Gaming
 
 The Invite Tracker module is available in Server Management. It starts disabled so it does not record referrals without the owner's explicit enable action.
 
@@ -7,10 +7,10 @@ The Invite Tracker module is available in Server Management. It starts disabled 
 1. After the target guild has been confirmed and configured, deploy the selected branch and restart.
 2. Ensure Discord Developer Portal > Bot > Server Members Intent is enabled and the host variable JTZ_MEMBER_EVENTS=true is set. Restart after changing the variable.
 3. Give the bot Manage Server (Manage Guild), required to fetch invite use counts. No additional Administrator permission is needed.
-4. Sign into the dashboard as the original owner. Open Invite Tracker > Enable invite tracking and confirm. Alternatively run /invite-tracker enable in Forgotten Kings Gaming.
+4. Sign into the dashboard as either authorized owner. Open Invite Tracker > Enable invite tracking and confirm. Alternatively run /invite-tracker enable in Viperz Gaming.
 5. Make a regular invite and have a new member use it. Check the module status, leaderboard and private activity log. Members can run /invites to see their personal counts privately.
 
-The original owner can pause/resume with the dashboard or /invite-tracker disable/enable. Delegated dashboard users can check status and view the referral leaderboard, but cannot enable/disable tracking. Direct management commands remain owner-only. No channels, roles, invites, or permissions are created or changed automatically.
+The authorized owners can pause/resume with the dashboard or /invite-tracker disable/enable. Delegated dashboard users can check status and view the referral leaderboard, but cannot enable/disable tracking. Direct management commands remain owner-only. No channels, roles, invites, or permissions are created or changed automatically.
 
 ## What is counted
 
@@ -20,4 +20,4 @@ Each recorded member counts once; leaving and rejoining cannot farm extra referr
 
 ## Storage
 
-Counts and enable status are saved atomically in the host working directory's ignored .kings-invites.json file, capped to 5,000 unique members to fit the free host. Preserve this file when moving hosts; routine restarts retain it if the host preserves deployment storage. If a provider wipes the local file, the tracker fails back to disabled with no historical recovery. A corrupted file is not overwritten. Declines or incomplete invite data do not grant false credits.
+Counts and enable status are saved atomically in the host working directory's ignored .viperz-invites.json file, capped to 5,000 unique members to fit the free host. Preserve this file when moving hosts; routine restarts retain it if the host preserves deployment storage. If a provider wipes the local file, the tracker fails back to disabled with no historical recovery. A corrupted file is not overwritten. Declines or incomplete invite data do not grant false credits.

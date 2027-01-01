@@ -1,9 +1,9 @@
 import {canManage} from './dashboard-auth.js';
 import {AuditLogEvent,ChannelType,PermissionFlagsBits as P} from 'discord.js';
-import {isApproved,isOwner,ownerId,clientId} from './config.js';
+import {isApproved,isOwner,ownerIds,clientId} from './config.js';
 
-const names={activity:'kings-activity-log',leave:'kings-member-leaves'};
-const marker=kind=>'Kings Gaming private '+kind+' log | managed by Kings Gaming';
+const names={activity:'vpz-activity-log',leave:'vpz-member-leaves'};
+const marker=kind=>'Viperz Gaming private '+kind+' log | managed by Viperz Gaming';
 const setupRunning=new Set(), mentionWindows=new Map();
 const guard=g=>g&&isApproved(g.id);
 const clean=s=>String(s??'Unknown').replace(/[\r\n]/g,' ').replace(/[@`*_~|<>]/g,'').slice(0,100);
@@ -16,7 +16,7 @@ export const findPrivateLog=(guild,kind='activity')=>{
  if(matches.size!==1)return null;
  const ch=matches.first(),overwrites=ch.permissionOverwrites.cache;
  if(!overwrites.get(guild.id)?.deny.has(P.ViewChannel))return null;
- if(overwrites.some(o=>o.id!==guild.id&&o.id!==ownerId&&o.id!==clientId&&o.allow.has(P.ViewChannel)))return null;
+ if(overwrites.some(o=>o.id!==guild.id&&!ownerIds.includes(o.id)&&o.id!==clientId&&o.allow.has(P.ViewChannel)))return null;
  if(overwrites.get(guild.id)?.allow.has(P.ViewChannel))return null;
  const me=guild.members.me;
  if(!me||!ch.permissionsFor(me)?.has([P.ViewChannel,P.SendMessages,P.ReadMessageHistory]))return null;
@@ -28,14 +28,14 @@ export async function postPrivateLog(guild,kind,content){
  const channel=findPrivateLog(guild,kind);
  if(!channel)return false;
  try{await channel.send({content:String(content).slice(0,1900),allowedMentions:{parse:[]},flags:4});return true;}
- catch(e){console.error('Kings Gaming log:',e.message);return false;}
+ catch(e){console.error('Viperz Gaming log:',e.message);return false;}
 }
 export const logsCommand={name:'logs',description:'Set up private Discord activity and member logging',default_member_permissions:P.Administrator.toString(),options:[{type:1,name:'setup',description:'Create only the two private logging channels'},{type:1,name:'status',description:'Show logging destinations and permission requirements'}]};
 
 const messageLogWindows=new Map();
 // Content logging is optional and limited to explicitly selected community channels.
 // Discord's Message Content Intent must be enabled in the Developer Portal first.
-const contentSelection=(process.env.JTZ_LOG_MESSAGE_CONTENT_CHANNELS||'').split(',').map(s=>s.trim());
+const contentSelection=(process.env.VPZ_LOG_MESSAGE_CONTENT_CHANNELS||'').split(',').map(s=>s.trim());
 export const contentLogChannels=new Set(contentSelection.filter(s=>/^\d{17,20}$/.test(s)));
 export const communityContentLogging=contentSelection.includes('community');
 export const contentLoggingEnabled=communityContentLogging||contentLogChannels.size>0;
@@ -43,12 +43,7 @@ const messageSource=(g,ch)=>guard(g)&&ch?.guild?.id===g.id&&!Object.values(names
 // Auto-selection is restricted to ordinary member-facing text/announcement channels.
 // Explicit IDs support custom community roles. Never include confidential or logging channels.
 const sensitive=/ticket|staff|admin|executive|private|log|moderator|owner|support|security|verify|verification|dashboard|transcript/i;
-const memberRoleNames=new Set(['verified','cod','dayz','ufc','fivem','gzw','battlefield','grayzonewarfare','callofduty']);
-const ordinaryRole=r=>r&&!r.managed&&!r.permissions?.has(P.Administrator)&&memberRoleNames.has(String(r.name||'').normalize('NFKC').replace(/[^a-z0-9]/gi,'').toLowerCase());
-const memberFacing=(g,ch)=>{
- const roles=[g.roles.everyone,...g.roles.cache.filter(ordinaryRole).values()];
- return roles.some(r=>r&&ch.permissionsFor(r)?.has(P.ViewChannel));
-};
+const memberFacing=(g,ch)=>!!ch.permissionsFor(g.roles.everyone)?.has(P.ViewChannel);
 const contentAllowed=(g,ch)=>messageSource(g,ch)&&[ChannelType.GuildText,ChannelType.GuildAnnouncement].includes(ch.type)&&
  ![ch.name,ch.topic,ch.parent?.name,ch.parent?.topic].some(s=>sensitive.test(s||''))&&
  (contentLogChannels.has(ch.id)||(communityContentLogging&&memberFacing(g,ch)));
@@ -116,7 +111,7 @@ export function attachLogs(client){
  client.on('messageCreate',async msg=>{
   if(!guard(msg.guild)||msg.author?.bot||msg.webhookId||!msg.mentions)return;
   if(contentAllowed(msg.guild,msg.channel)){
-   await archiveText(msg.guild,msg.channel,msg,'💬 Message posted','Posted: '+(msg.createdTimestamp?'<t:'+Math.floor(msg.createdTimestamp/1000)+':F>':time())).catch(e=>console.error('Kings Gaming message archive:',e.message));
+   await archiveText(msg.guild,msg.channel,msg,'💬 Message posted','Posted: '+(msg.createdTimestamp?'<t:'+Math.floor(msg.createdTimestamp/1000)+':F>':time())).catch(e=>console.error('Viperz Gaming message archive:',e.message));
   }
   const users=[...msg.mentions.users.keys()],roles=[...msg.mentions.roles.keys()],everyone=msg.mentions.everyone;
   if(!users.length&&!roles.length&&!everyone)return;
@@ -133,7 +128,7 @@ export function attachLogs(client){
   const g=msg.guild,ch=msg.channel;
   if(!messageSource(g,ch)||msg.author?.id===clientId)return;
   if(contentAllowed(g,ch)&&!msg.partial&&!msg.author?.bot&&!msg.webhookId){
-   return archiveText(g,ch,msg,'🗑️ Message deleted','Deleted: '+time()+' | Deleter unknown; see moderator audit log if available.').catch(e=>console.error('Kings Gaming message archive:',e.message));
+   return archiveText(g,ch,msg,'🗑️ Message deleted','Deleted: '+time()+' | Deleter unknown; see moderator audit log if available.').catch(e=>console.error('Viperz Gaming message archive:',e.message));
   }
   return logMessageEvent(g,'**🗑️ Message deleted**\nOriginal author:'+user(msg.author?.id)+'\n'+channelLine(ch)+'\nMessage ID: '+msg.id+textLine(g,ch,msg)+'\nDeleted: '+time()+'\nDeleter: not provided by this event; see matching moderator audit log if available.');
  });
@@ -153,7 +148,7 @@ export function attachLogs(client){
   if(!messageSource(g,ch)||after.author?.id===clientId||before.partial||!after.editedTimestamp||before.editedTimestamp===after.editedTimestamp)return;
   if(contentAllowed(g,ch)&&!after.author?.bot&&!after.webhookId){
    return archiveText(g,ch,before,'✏️ Message edited (previous text)','Edited: <t:'+Math.floor(after.editedTimestamp/1000)+':F>','Before')
-    .then(()=>archiveText(g,ch,after,'✏️ Message edited (new text)','Edited: <t:'+Math.floor(after.editedTimestamp/1000)+':F>','After')).catch(e=>console.error('Kings Gaming message archive:',e.message));
+    .then(()=>archiveText(g,ch,after,'✏️ Message edited (new text)','Edited: <t:'+Math.floor(after.editedTimestamp/1000)+':F>','After')).catch(e=>console.error('Viperz Gaming message archive:',e.message));
   }
   return logMessageEvent(g,'**✏️ Message edited**\nAuthor:'+user(after.author?.id||before.author?.id)+'\n'+channelLine(ch)+'\nMessage ID: '+after.id+textLine(g,ch,before,'Before: ',500)+textLine(g,ch,after,'After: ',500)+'\nEdited: <t:'+Math.floor(after.editedTimestamp/1000)+':F> | [Message](https://discord.com/channels/'+g.id+'/'+ch.id+'/'+after.id+')');
  });
@@ -176,13 +171,13 @@ export async function handleLogs(client,i){
      if(marked.size){if(!findPrivateLog(g,kind))throw Error('Existing '+kind+' log is not uniquely private. Review its permissions manually.');continue;}
      if(g.channels.cache.some(c=>c.name===names[kind]))throw Error('An unmarked '+names[kind]+' channel exists. Rename it or choose a different name manually; no existing channels will be modified.');
      const allow=[P.ViewChannel,P.ReadMessageHistory];
-     const created=await g.channels.create({name:names[kind],type:ChannelType.GuildText,topic:marker(kind),permissionOverwrites:[{id:g.id,deny:[P.ViewChannel]},{id:ownerId,allow},{id:clientId,allow:[...allow,P.SendMessages]}],reason:'Owner requested private activity and member departure logs'});
+     const created=await g.channels.create({name:names[kind],type:ChannelType.GuildText,topic:marker(kind),permissionOverwrites:[{id:g.id,deny:[P.ViewChannel]},...ownerIds.map(id=>({id,allow})),{id:clientId,allow:[...allow,P.SendMessages]}],reason:'Owner requested private activity and member departure logs'});
      if(!findPrivateLog(g,kind))throw Error('Created '+created.name+' but could not confirm private log permissions.');
-     await postPrivateLog(g,kind,'✅ Kings Gaming '+kind+' logging is ready. Existing channels and permissions were not modified.');
+     await postPrivateLog(g,kind,'✅ Viperz Gaming '+kind+' logging is ready. Existing channels and permissions were not modified.');
     }
    }
    const a=findPrivateLog(g,'activity'),l=findPrivateLog(g,'leave');
-   return i.editReply('**Kings Gaming log status**\nActivity: '+(a?a.toString():'missing or not private')+'\nMember joins and voice activity: activity log\nMember departures: '+(l?l.toString():'missing or not private')+'\nView Audit Log: '+(me.permissions.has(P.ViewAuditLog)?'enabled':'missing; grant this permission for moderation actions')+'\nServer Members Intent: '+(process.env.JTZ_MEMBER_EVENTS==='true'?'requested by bot':'OFF; enable in Developer Portal and set JTZ_MEMBER_EVENTS=true in host variables, then restart')+'\nMessage deletions and bulk deletions: enabled (including uncached IDs). Edits: enabled for previously cached messages. Voice joins, leaves and moves: enabled (no audio recording).\nText history: '+(contentLoggingEnabled?'requested for '+(communityContentLogging?'member-facing community channels':contentLogChannels.size+' selected community channel(s)')+'; includes posted text and cached edits/deletions. Requires Message Content Intent.':'OFF; enable Message Content Intent in Discord and set JTZ_LOG_MESSAGE_CONTENT_CHANNELS=community or comma-separated channel IDs, then restart.')+'\nPrivate staff/support channels, DMs, threads and attachments are not archived. Mention logging uses metadata only. No automatic punishment. Only owner/bot explicitly have access; Discord Administrator bypasses channel restrictions.');
-  }catch(e){console.error('Kings Gaming logs:',e.message);return i.editReply('Log setup stopped: '+e.message);}
+   return i.editReply('**Viperz Gaming log status**\nActivity: '+(a?a.toString():'missing or not private')+'\nMember joins and voice activity: activity log\nMember departures: '+(l?l.toString():'missing or not private')+'\nView Audit Log: '+(me.permissions.has(P.ViewAuditLog)?'enabled':'missing; grant this permission for moderation actions')+'\nServer Members Intent: '+(process.env.JTZ_MEMBER_EVENTS==='true'?'requested by bot':'OFF; enable in Developer Portal and set JTZ_MEMBER_EVENTS=true in host variables, then restart')+'\nMessage deletions and bulk deletions: enabled (including uncached IDs). Edits: enabled for previously cached messages. Voice joins, leaves and moves: enabled (no audio recording).\nText history: '+(contentLoggingEnabled?'requested for '+(communityContentLogging?'member-facing community channels':contentLogChannels.size+' selected community channel(s)')+'; includes posted text and cached edits/deletions. Requires Message Content Intent.':'OFF; enable Message Content Intent in Discord and set VPZ_LOG_MESSAGE_CONTENT_CHANNELS=community or comma-separated channel IDs, then restart.')+'\nPrivate staff/support channels, DMs, threads and attachments are not archived. Mention logging uses metadata only. No automatic punishment. Only the two configured owners and bot explicitly have access; Discord Administrator bypasses channel restrictions.');
+  }catch(e){console.error('Viperz Gaming logs:',e.message);return i.editReply('Log setup stopped: '+e.message);}
   finally{setupRunning.delete(g.id);}
 }

@@ -1,19 +1,16 @@
 import {canManage} from './dashboard-auth.js';
 import {isOwner} from './config.js';
 import {ChannelType,PermissionFlagsBits} from 'discord.js';
-import {isApproved,autoBan} from './config.js';
+import {isApproved} from './config.js';
 import {postPrivateLog,findPrivateLog} from './logs.js';
 const P=PermissionFlagsBits;
-const NAME='do-not-type-ban',MARK='JTZ_HONEYPOT_MODE=';
-const find=g=>g.channels.cache.find(c=>c.type===ChannelType.GuildText&&(c.name===NAME||c.topic?.includes(MARK)));
-const mode=c=>c?.topic?.match(/JTZ_HONEYPOT_MODE=(test|armed)/)?.[1]||'off';
-const staff=['Executive','Lead Dev','Discord Staff','Admin','Staff'];
-const verifiedRoles=['Verified'];
-const log=async(g,text)=>{if(!await postPrivateLog(g,'activity',text))console.warn('Kings Gaming private activity log missing',g.id);};
-export const honeypotCommand={name:'honeypot',description:'Set up and safely test the Forgotten Kings Gaming honeypot',default_member_permissions:P.Administrator.toString(),options:[
+const NAME='do-not-type-ban',MARK='VPZ_HONEYPOT_MODE=';
+const find=g=>g.channels.cache.find(c=>c.type===ChannelType.GuildText&&c.topic?.startsWith(MARK));
+const mode=c=>c?.topic?.match(/VPZ_HONEYPOT_MODE=(test|armed)/)?.[1]||'off';
+const log=async(g,text)=>{if(!await postPrivateLog(g,'activity',text))console.warn('Viperz Gaming private activity log missing',g.id);};
+export const honeypotCommand={name:'honeypot',description:'Set up and safely test the Viperz Gaming honeypot',default_member_permissions:P.Administrator.toString(),options:[
  {type:1,name:'preview',description:'Inspect honeypot setup and current mode'},
  {type:1,name:'setup',description:'Create honeypot in test mode (no bans)'},
- {type:1,name:'arm',description:'Enable automatic bans for unverified messages'},
  {type:1,name:'disarm',description:'Return honeypot to test mode (no bans)'}]};
 export function attachHoneypot(client){
  client.on('messageCreate',async m=>{
@@ -22,21 +19,15 @@ export function attachHoneypot(client){
   if(!trap||m.channelId!==trap.id||mode(trap)==='off')return;
   const member=await m.guild.members.fetch(m.author.id).catch(()=>null);
   if(!member)return;
-  if(member.permissions.has(P.Administrator)||member.roles.cache.some(r=>staff.includes(r.name)||verifiedRoles.includes(r.name)))return;
+  if(isOwner(member.id)||member.permissions.has(P.Administrator))return;
   const detail='User: '+m.author.tag+' ('+m.author.id+') | Channel: <#'+trap.id+'> | Message ID: '+m.id+' | Time: <t:'+Math.floor(Date.now()/1000)+':F>';
-  if(mode(trap)==='test'||!autoBan)return log(m.guild,'**HONEYPOT TEST — no ban**\n'+detail);
-  const me=await m.guild.members.fetchMe().catch(()=>null);
-  if(!me?.permissions.has(P.BanMembers)||!member.bannable)return log(m.guild,'**HONEYPOT BAN FAILED — permissions/hierarchy**\n'+detail);
-  try{
-   await member.ban({deleteMessageSeconds:0,reason:'JTZ honeypot: unverified member posted in #do-not-type-ban'});
-   await log(m.guild,'**HONEYPOT AUTO-BAN**\n'+detail);
-  }catch(e){await log(m.guild,'**HONEYPOT BAN ERROR**\n'+detail+' | '+e.message);}
+  return log(m.guild,'**HONEYPOT TEST — no ban**\n'+detail);
  });
  client.on('interactionCreate',i=>handleHoneypot(client,i));
 }
 export async function handleHoneypot(client,i){
   if(!i.isChatInputCommand()||i.commandName!=='honeypot')return;
-  if(!canManage(i))return i.reply({content:'JTZ management is owner-only.',flags:64});
+  if(!canManage(i))return i.reply({content:'Bot management is owner-only.',flags:64});
   if(!i.inGuild()||!isApproved(i.guildId))return i.reply({content:'Not an approved server.',ephemeral:true});
   if(!canManage(i))return i.reply({content:'Administrator required.',ephemeral:true});
   await i.deferReply({ephemeral:true});
@@ -44,28 +35,22 @@ export async function handleHoneypot(client,i){
    const g=i.guild,action=i.options.getSubcommand();
    await g.channels.fetch();await g.roles.fetch();
    let trap=find(g);
-   if(action==='preview')return i.editReply('**JTZ Honeypot**\nChannel: '+(trap?'<#'+trap.id+'>':'missing')+'\nMode: **'+mode(trap)+'**\nVerified users and staff exempt. Test mode only logs. Arm enables automatic bans.\nRequires Manage Channels and Ban Members, plus correct bot role hierarchy.');
+   if(action==='preview')return i.editReply('**JTZ Honeypot**\nChannel: '+(trap?'<#'+trap.id+'>':'missing')+'\nMode: **'+mode(trap)+'**\nConfigured owners and Discord administrators exempt. Test mode only. Automatic bans disabled.\nRequires Manage Channels for setup.');
    const me=await g.members.fetchMe();
    if(!me.permissions.has(P.ManageChannels))throw Error('JTZ needs Manage Channels.');
    if(action==='setup'){
     if(!trap){
+     if(g.channels.cache.some(c=>c.name===NAME))throw Error('An existing unmarked honeypot channel has that name. Review it manually; no existing channel will be modified.');
      const category=g.channels.cache.find(c=>c.type===ChannelType.GuildCategory&&c.name.toLowerCase().includes('welcome'));
-     const allow=[...new Set(staff)].map(n=>g.roles.cache.find(r=>r.name===n)).filter(Boolean);
-     const overwrites=[{id:g.id,allow:[P.ViewChannel,P.SendMessages,P.ReadMessageHistory]},...allow.map(r=>({id:r.id,allow:[P.ViewChannel]})),...verifiedRoles.map(n=>g.roles.cache.find(r=>r.name===n)).filter(Boolean).map(r=>({id:r.id,deny:[P.ViewChannel]}))];
+     const overwrites=[{id:g.id,allow:[P.ViewChannel,P.SendMessages,P.ReadMessageHistory]}];
      trap=await g.channels.create({name:NAME,type:ChannelType.GuildText,parent:category?.id,topic:MARK+'test | JTZ trap: posting is prohibited',permissionOverwrites:overwrites,reason:'JTZ honeypot test setup'});
     }else{
      await trap.setTopic(MARK+'test | JTZ trap: posting is prohibited');
     }
-    return i.editReply('Honeypot ready in **TEST MODE**: <#'+trap.id+'>. Messages by unverified members are logged, NOT banned. Test with a non-staff account, then use /honeypot arm.');
+    return i.editReply('Honeypot ready in **TEST MODE**: <#'+trap.id+'>. Non-owner messages are logged, NOT banned.');
    }
    if(!trap)throw Error('Run /honeypot setup first.');
-   if(action==='arm'){
-    if(!autoBan)throw Error('Automatic bans are disabled for this deployment; test mode only.');
-    if(!me.permissions.has(P.BanMembers))throw Error('JTZ needs Ban Members.');
-    if(!findPrivateLog(g,'activity'))throw Error('Security alert log channel missing.');
-    await trap.setTopic(MARK+'armed | JTZ trap: posting is prohibited');
-    return i.editReply('**HONEYPOT ARMED.** Any message from an unverified non-staff member in <#'+trap.id+'> will trigger an immediate ban. Test mode has ended.');
-   }
+   if(action==='arm')throw Error('Automatic bans are disabled in Viperz.');
    await trap.setTopic(MARK+'test | JTZ trap: posting is prohibited');
    return i.editReply('Honeypot disarmed: **TEST MODE**, no automatic bans.');
   }catch(e){await i.editReply('Honeypot error: '+e.message);}

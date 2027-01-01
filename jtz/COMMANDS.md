@@ -1,6 +1,6 @@
 # Slash commands (prefix-free)
 
-These are the 14 currently registered commands. All existing options, authorization checks and server restrictions are preserved. Deployment to a new guild requires separate target configuration.
+These are the 13 currently registered commands. Existing authorization checks and server restrictions are preserved; preset role creation and verification are retired. Deployment to a new guild requires separate target configuration.
 
 | Previous | New | Purpose |
 |---|---|---|
@@ -9,8 +9,7 @@ These are the 14 currently registered commands. All existing options, authorizat
 | `/kings-invites` | `/invites` | Personal referral count |
 | `/jtz-invites` | `/invite-tracker` | Manage referral tracking |
 | `/kings-dashboard-access` | `/dashboard-access` | Manage delegated dashboard access |
-| `/jtz-roles` | `/roles` | Game roles and verification panel |
-| `/jtz-verify` | `/verify` | Verification |
+| `/jtz-roles` | `/roles` | Read-only inventory of existing roles |
 | `/jtz-logs` | `/logs` | Private activity logs |
 | `/jtz-tickets` | `/tickets` | Support tickets |
 | `/jtz-welcome` | `/welcome` | Welcome setup |

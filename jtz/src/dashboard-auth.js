@@ -4,7 +4,7 @@ import {isApproved,isOwner} from './config.js';
 // Direct Discord commands retain their existing owner and permission checks.
 const active=new WeakSet();
 export const delegateActions=new Set([
- 'roles:preview','roles:apply','verify:setup','verify:panel',
+ 'roles:preview',
  'logs:status','logs:setup','tickets:status','tickets:panel',
  'customs:preview','customs:apply','customs:archive-legacy',
  'welcome:setup','honeypot:preview','honeypot:setup','honeypot:disarm','hub-panel:panel','invite-tracker:status','invite-tracker:leaderboard'

@@ -5,12 +5,12 @@ import {randomBytes} from 'node:crypto';
 import {PermissionFlagsBits as P} from 'discord.js';
 import {isApproved,isOwner} from './config.js';
 const ROLE='Dashboard Access';
-const statePath=resolve(process.cwd(),'.kings-dashboard-access.json');
+const statePath=resolve(process.cwd(),'.viperz-dashboard-access.json');
 const validId=id=>typeof id==='string'&&/^\d{17,20}$/.test(id);
 let boundRole=null,revision=0;
 export const accessRevision=()=>revision;
 try{const saved=JSON.parse(readFileSync(statePath,'utf8'));if(isApproved(saved.guildId)&&validId(saved.roleId))boundRole=saved.roleId;}
-catch(e){if(e.code!=='ENOENT')console.warn('Kings dashboard role binding unavailable; delegated access disabled.');}
+catch(e){if(e.code!=='ENOENT')console.warn('Viperz dashboard role binding unavailable; delegated access disabled.');}
 const validRole=(g,r)=>!!r&&r.guild.id===g.id&&r.id!==g.id&&r.name===ROLE&&!r.managed&&r.permissions.bitfield===0n;
 async function bind(g,id){
  const tmp=statePath+'.'+randomBytes(8).toString('hex')+'.tmp';
@@ -40,7 +40,7 @@ let changing=false;
 export function attachDashboardAccess(client){
  client.on('interactionCreate',async i=>{
   if(!i.isChatInputCommand()||i.commandName!==accessCommand.name)return;
-  if(!i.inGuild()||!isApproved(i.guildId)||!isOwner(i.user.id)||!i.memberPermissions?.has(P.Administrator))return i.reply({content:'Only the original owner may manage dashboard access.',flags:64});
+  if(!i.inGuild()||!isApproved(i.guildId)||!isOwner(i.user.id)||!i.memberPermissions?.has(P.Administrator))return i.reply({content:'Only an authorized owner may manage dashboard access.',flags:64});
   await i.deferReply({flags:64});
   if(changing)return i.editReply('Access setup is already running.');
   changing=true;
@@ -67,7 +67,7 @@ export function attachDashboardAccess(client){
    }else throw Error('Unknown access command.');
    await bind(g,r.id);
    return i.editReply('Dashboard Access role authorized: <@&'+r.id+'>. Assign only to trusted people. Move it above staff who must not be able to grant it, below the bot role. Members run /dashboard for their own private code. No Administrator permission or private log access was granted.');
-  }catch(e){console.error('Kings dashboard access:',e.message);return i.editReply('Access setup stopped: '+e.message+' If a role was created but not bound, use bind after reviewing it.');}
+  }catch(e){console.error('Viperz dashboard access:',e.message);return i.editReply('Access setup stopped: '+e.message+' If a role was created but not bound, use bind after reviewing it.');}
   finally{changing=false;}
  });
 }

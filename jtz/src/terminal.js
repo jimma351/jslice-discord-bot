@@ -1,94 +1,39 @@
 import {isDelegatedDashboardAction} from './dashboard-auth.js';
-import {ActionRowBuilder,ButtonBuilder,ButtonStyle,EmbedBuilder,StringSelectMenuBuilder,PermissionFlagsBits,MessageFlags} from 'discord.js';
-
+import {ActionRowBuilder,ButtonBuilder,ButtonStyle,EmbedBuilder,StringSelectMenuBuilder,PermissionFlagsBits as P,MessageFlags} from 'discord.js';
 import {isApproved,isOwner,bioUrl} from './config.js';
-import {styledChannel} from './restyle.js';
-import {gameChoices,switchGameRoles,roleMenu} from './king-roles.js';
-
-const P=PermissionFlagsBits;
-const hubArtwork=(guild)=>guild.iconURL({size:512});
-
-const games=gameChoices;
-const hasGame=(member,name)=>member.roles.cache.some(r=>r.name.toLowerCase()===name.toLowerCase());
-const isVerified=m=>m.roles.cache.some(r=>r.name.toLowerCase()==='verified');
-const isDev=m=>m.permissions.has(P.Administrator)||m.roles.cache.some(r=>['Developer','Lead Dev','Executive'].includes(r.name));
-const gameMenu=member=>roleMenu('jtzv2_game',member);
-const channelLink=(member,name)=>{
- const channel=member.guild.channels.cache.find(c=>(c.name===name||c.name===styledChannel(name))&&c.permissionsFor(member)?.has(P.ViewChannel));
- return channel?'<#'+channel.id+'>':'the '+name+' channel';
-};
 const nav=()=>new ActionRowBuilder().addComponents(
- new ButtonBuilder().setCustomId('jtzv2_dashboard').setLabel('Dashboard').setStyle(ButtonStyle.Primary),
+ new ButtonBuilder().setCustomId('jtzv2_dashboard').setLabel('Home').setStyle(ButtonStyle.Primary),
  new ButtonBuilder().setCustomId('jtzv2_bio').setLabel('Player Bio').setStyle(ButtonStyle.Secondary),
- new ButtonBuilder().setCustomId('jtzv2_support').setLabel('Open Support').setStyle(ButtonStyle.Secondary),
+ new ButtonBuilder().setCustomId('jtzv2_support').setLabel('Support').setStyle(ButtonStyle.Secondary),
  new ButtonBuilder().setCustomId('jtzv2_events').setLabel('Events').setStyle(ButtonStyle.Secondary));
-const bioLink=()=>new ActionRowBuilder().addComponents(new ButtonBuilder().setLabel('Open Player Bio Editor').setStyle(ButtonStyle.Link).setURL(bioUrl));
 const devNav=()=>new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId('jtzv2_dev').setLabel('Dev Center').setStyle(ButtonStyle.Secondary));
-const supportMenu=game=>new ActionRowBuilder().addComponents(new StringSelectMenuBuilder().setCustomId('jtz_ticket_department').setPlaceholder('Choose your ticket type').addOptions([{label:'Development Support',value:'dev',emoji:'💻'},{label:'Community Support',value:(['FiveM','DayZ'].includes(game)?game.toLowerCase():'general')+'_community',emoji:'🎮'},{label:'Report a Player',value:'report',emoji:'🚨'},{label:'Report a Bug',value:(['FiveM','DayZ'].includes(game)?game.toLowerCase():'general')+'_bug',emoji:'🐛'}]));
-const view=(member,game,tab)=>{
- const title={dashboard:'Command Center',bio:'Player Bio Studio',support:'Support Center',events:'Community Events',dev:'Development Center'}[tab]||'Command Center';
- let description='';
- if(tab==='bio')description=bioUrl?'Player Bio Editor is available below.':'Player Bio is offline while we move it to Forgotten Kings Gaming.';
- else if(tab==='support')description='**'+game+' Support**\nSelect a ticket type below. JTZ will create a private ticket routed to the appropriate staff team.\n\n💻 Development Support\n🎮 Community Support\n🚨 Report a Player\n🐛 Report a Bug';
- else if(tab==='events')description='Community events and registration will appear here when an events source is connected. For now, check your game announcements.';
- else if(tab==='dev')description=isDev(member)?'Developer access confirmed. Your private development channels are controlled by Discord permissions; project tools and release checklists are planned.':'🔒 Developer access required. This panel does not grant access to private channels.';
- else description='**Game:** '+game+'\n**Game role:** '+(hasGame(member,game)?'Assigned':'Choose your roles in '+channelLink(member,'choose-your-games'))+'\n**Live server status:** Not connected\n\nYour personalized Forgotten Kings Gaming Hub. The game menu browses this terminal; channel access follows Discord permissions. Choose a section below.';
- const embed=new EmbedBuilder().setColor(tab==='bio'||tab==='dev'?0xa855f7:0x22d3ee)
-  .setAuthor({name:member.displayName||member.user?.username||'Forgotten Kings Gaming Player'})
-  .setTitle('FORGOTTEN KINGS GAMING HUB • '+title).setDescription(description)
-  .setFooter({text:'Forgotten Kings Gaming Hub • '+game+' • Your private player space'});
- const artwork=hubArtwork(member.guild);
- if(artwork)embed.setImage(artwork);
- const avatar=member.displayAvatarURL?.({size:256});
- if(avatar)embed.setThumbnail(avatar);
- if(tab==='dashboard')embed.setDescription('Choose one or more games below. Game roles are self-assigned only; your other roles and current channel permissions are unchanged.').addFields(
-  {name:'🎮 GAME SPACE',value:game,inline:true},
-  {name:'🛡️ MEMBER STATUS',value:isVerified(member)?'Verified':'Administrator',inline:true},
-  {name:'🔑 GAME ROLE',value:hasGame(member,game)?'Assigned':'Not assigned',inline:true},
-  {name:'🌌 YOUR GAMES',value:games.filter(g=>hasGame(member,g)).map(g=>'\x60'+g+'\x60').join('  ')||'Choose your roles in '+channelLink(member,'choose-your-games'),inline:true},
-  {name:'📅 JOINED',value:member.joinedAt?'<t:'+Math.floor(member.joinedAt.getTime()/1000)+':D>':'Unknown',inline:true},
-  {name:'📡 SERVER STATUS',value:'Not connected yet',inline:true},
-  {name:'EXPLORE YOUR HUB',value:'**Player Bio** · Customizable gaming profile\n**Support** · Open a private ticket\n**Events** · Community updates\n**Dev Center** · Development access'});
- return embed;
-};
-export const terminalCommand={name:'hub',description:'Open your private Forgotten Kings Gaming Hub player terminal'};
-export const terminalAdminCommand={name:'hub-panel',description:'Post the Forgotten Kings Gaming Hub Player Terminal launch button',default_member_permissions:P.Administrator.toString()};
-export function attachTerminal(client){
- client.on('interactionCreate',i=>handleTerminal(client,i));
-}
+const supportMenu=()=>new ActionRowBuilder().addComponents(new StringSelectMenuBuilder().setCustomId('jtz_ticket_department').setPlaceholder('Choose a support department').addOptions([{label:'General Support',value:'general'},{label:'Report a Player',value:'report'},{label:'Development Support',value:'dev'},{label:'Jimbo Customs Support',value:'customs'}]));
+const bioLink=()=>new ActionRowBuilder().addComponents(new ButtonBuilder().setLabel('Open Player Bio Editor').setStyle(ButtonStyle.Link).setURL(bioUrl));
+export const terminalCommand={name:'hub',description:'Open your private Viperz Gaming member hub'};
+export const terminalAdminCommand={name:'hub-panel',description:'Post the Viperz Gaming member hub launch button',default_member_permissions:P.Administrator.toString()};
+export function attachTerminal(client){client.on('interactionCreate',i=>handleTerminal(client,i));}
 export async function handleTerminal(client,i){
-  if(!i.inGuild()||!isApproved(i.guildId))return;
-  const open=i.isChatInputCommand()&&i.commandName==='hub';
-  const panel=i.isChatInputCommand()&&i.commandName==='hub-panel';
-  const btn=i.isButton()&&['open','dashboard','bio','support','events','dev'].some(tab=>i.customId==='jtzv2_'+tab);
-  const menu=i.isStringSelectMenu()&&i.customId==='jtzv2_game';
-  if(!open&&!panel&&!btn&&!menu)return;
-  try{
-   if(panel){
-    if(!isOwner(i.user.id)&&!isDelegatedDashboardAction(i))return i.reply({content:'JTZ management is owner-only.',flags:64});
-    await i.deferReply({flags:MessageFlags.Ephemeral});
-    await i.channel.send({embeds:[new EmbedBuilder().setTitle('FORGOTTEN KINGS GAMING HUB').setColor(0x22d3ee).setDescription('Your personalized gaming hub. Open your dashboard, private support tickets, events, and developer tools. The terminal is private to each member.')],components:[new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId('jtzv2_open').setLabel('Open My Terminal').setStyle(ButtonStyle.Primary))]});
-    return i.editReply({content:'Forgotten Kings Gaming Hub launch panel posted.'});
-   }
-   // Only update private terminal messages; the shared launch panel stays public.
-   const update=(menu||(btn&&i.customId!=='jtzv2_open'))&&i.message?.flags.has(MessageFlags.Ephemeral);
-   if(update)await i.deferUpdate();
-   else await i.deferReply({flags:MessageFlags.Ephemeral});
-   let member=await i.guild.members.fetch(i.user.id);
-   if(!isVerified(member)&&!member.permissions.has(P.Administrator))return i.editReply({content:'Please verify in '+channelLink(member,'verify-here')+' before using the Forgotten Kings Gaming Hub terminal.',embeds:[],components:[]});
-   if(menu){
-    try { member=await switchGameRoles(i.guild,i.user.id,i.values); }
-    catch(error){return await i.editReply({content:'Game roles were not switched. '+error.message,embeds:[],components:[],attachments:[]});}
-   }
-   const owned=games.filter(g=>hasGame(member,g));
-   const game=owned.length===1?owned[0]:owned.length>1?'Multiple games':'Choose a game';
-   const tab=btn&&i.customId!=='jtzv2_open'?i.customId.slice('jtzv2_'.length):'dashboard';
-   if(tab==='dev'&&!isOwner(i.user.id))return i.editReply({content:'Owner-only area.',embeds:[],components:[]});
-   return await i.editReply({content:menu?'Game roles updated: **'+game+'**. Community channels stay available. Staff and administrator permissions can keep other channels visible.':null,attachments:[],embeds:[view(member,game,tab)],components:[gameMenu(member),nav(),...(isOwner(i.user.id)?[devNav()]:[]),...(tab==='bio'&&bioUrl?[bioLink()]:[]),...(tab==='support'?[supportMenu(game)]:[])]});
-  }catch(e){
-   console.error('JTZV2 terminal',e);
-   const content='Terminal unavailable. Please try /hub again or contact staff.';
-   if(i.deferred||i.replied)await i.editReply({content,embeds:[],components:[]}).catch(()=>{});
-   else await i.reply({content,flags:MessageFlags.Ephemeral}).catch(()=>{});
+ if(!i.inGuild()||!isApproved(i.guildId))return;
+ const open=i.isChatInputCommand()&&i.commandName==='hub';
+ const panel=i.isChatInputCommand()&&i.commandName==='hub-panel';
+ const btn=i.isButton()&&['open','dashboard','bio','support','events','dev'].some(tab=>i.customId==='jtzv2_'+tab);
+ if(!open&&!panel&&!btn)return;
+ try{
+  if(panel){
+   if(!(isOwner(i.user.id)&&i.memberPermissions?.has(P.Administrator))&&!isDelegatedDashboardAction(i))return i.reply({content:'Owner only.',flags:64});
+   await i.deferReply({flags:64});
+   await i.channel.send({embeds:[new EmbedBuilder().setTitle('VIPERZ GAMING HUB').setColor(0x22d3ee).setDescription('Open your private community hub for support, events and profiles.')],components:[new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId('jtzv2_open').setLabel('Open My Hub').setStyle(ButtonStyle.Primary))]});
+   return i.editReply({content:'Viperz Gaming Hub launch panel posted.'});
   }
+  if(btn&&i.customId!=='jtzv2_open'&&i.message?.flags.has(MessageFlags.Ephemeral))await i.deferUpdate();else await i.deferReply({flags:64});
+  const member=await i.guild.members.fetch(i.user.id);
+  const tab=btn&&i.customId!=='jtzv2_open'?i.customId.slice('jtzv2_'.length):'dashboard';
+  if(tab==='dev'&&!isOwner(i.user.id))return i.editReply({content:'Owner-only area.',embeds:[],components:[]});
+  const title={dashboard:'Community Hub',bio:'Player Bio',support:'Support Center',events:'Community Events',dev:'Development Center'}[tab];
+  const description={dashboard:'Welcome to Viperz Gaming! Use the buttons below for community features. Existing server access is controlled by Discord.',bio:bioUrl?'Open your Player Bio Editor below.':'Player Bio is not connected.',support:'Choose a department below to contact the owners privately.',events:'Watch your community announcement channels for events.',dev:'Owner development area. Project tools are planned.'}[tab];
+  const embed=new EmbedBuilder().setTitle('VIPERZ GAMING • '+title).setDescription(description).setColor(0x22d3ee).setAuthor({name:member.displayName||member.user?.username||'Viperz Gaming Member'});
+  const artwork=i.guild.iconURL?.({size:512});if(artwork)embed.setImage(artwork);
+  if(tab==='dashboard')embed.addFields({name:'Joined server',value:member.joinedAt?'<t:'+Math.floor(member.joinedAt.getTime()/1000)+':D>':'Unknown',inline:true},{name:'Community',value:i.guild.name,inline:true});
+  return i.editReply({content:null,embeds:[embed],components:[nav(),...(isOwner(i.user.id)?[devNav()]:[]),...(tab==='bio'&&bioUrl?[bioLink()]:[]),...(tab==='support'?[supportMenu()]:[])]});
+ }catch(e){console.error('Viperz hub:',e.message);const content='Hub unavailable. Try /hub again.';if(i.deferred||i.replied)return i.editReply({content,embeds:[],components:[]}).catch(()=>{});return i.reply({content,flags:64}).catch(()=>{});}
 }
