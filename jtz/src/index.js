@@ -11,6 +11,7 @@ import { attachHoneypot, honeypotCommand } from './honeypot.js';
 import { attachTickets, ticketCommand } from './tickets.js';
 import { attachTerminal, terminalCommand, terminalAdminCommand } from './terminal.js';
 import { attachCustoms, customsCommand } from './customs.js';
+import { attachChannels, channelsCommand } from './channels.js';
 if (!token) throw new Error('DISCORD_TOKEN is required');
 const client = new Client({intents:[GatewayIntentBits.Guilds,GatewayIntentBits.GuildMessages,GatewayIntentBits.GuildModeration,GatewayIntentBits.GuildVoiceStates,...(contentLoggingEnabled?[GatewayIntentBits.MessageContent]:[]),...(process.env.JTZ_MEMBER_EVENTS==='true'?[GatewayIntentBits.GuildMembers]:[])],partials:[Partials.Message]});
 attachSecurity(client);
@@ -24,7 +25,8 @@ attachLogs(client);
 attachDashboardAccess(client);
 attachInvites(client);
 attachDashboard(client);
-const commands=[securityCommand,welcomeCommand,honeypotCommand,ticketCommand,terminalCommand,terminalAdminCommand,customsCommand,roleCommand,logsCommand,dashboardCommand,accessCommand,inviteCommand,memberInviteCommand];
+attachChannels(client);
+const commands=[securityCommand,welcomeCommand,honeypotCommand,ticketCommand,terminalCommand,terminalAdminCommand,customsCommand,roleCommand,logsCommand,dashboardCommand,accessCommand,inviteCommand,memberInviteCommand,channelsCommand];
 const retiredLayoutCommands=new Set(['jtz-setup','jtz-rebuild','jtz-restyle','jtz-lockdown','jtz-roles','jtz-verify','verify']);
 async function registerGuild(guild) {
  if (!isApproved(guild.id) || client.user?.id !== clientId) return;
