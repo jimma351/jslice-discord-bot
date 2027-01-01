@@ -58,13 +58,13 @@ const makeTranscript=async c=>{
  }
  return {file:new AttachmentBuilder(Buffer.from(lines.reverse().join('\n')||'No messages'),{name:'ticket-'+c.id+'.txt'}),count};
 };
-export const ticketCommand={name:'jtz-tickets',description:'Manage the Forgotten Kings Gaming private ticket system',default_member_permissions:P.Administrator.toString(),options:[
+export const ticketCommand={name:'tickets',description:'Manage the Forgotten Kings Gaming private ticket system',default_member_permissions:P.Administrator.toString(),options:[
  {type:1,name:'panel',description:'Post the department ticket panel in open-a-ticket'},
  {type:1,name:'status',description:'Check ticket setup and routing'}]};
 export function attachTickets(client){client.on('interactionCreate',i=>handleTickets(client,i));}
 export async function handleTickets(client,i){
   if(!i.inGuild()||!isApproved(i.guildId))return;
-  const cmd=i.isChatInputCommand()&&i.commandName==='jtz-tickets';
+  const cmd=i.isChatInputCommand()&&i.commandName==='tickets';
   if(cmd&&!canManage(i))return i.reply({content:'JTZ management is owner-only.',flags:64});
   const select=i.isStringSelectMenu()&&i.customId==='jtz_ticket_department';
   const btn=i.isButton()&&i.customId.startsWith('jtz_t_');

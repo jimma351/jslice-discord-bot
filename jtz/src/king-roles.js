@@ -11,7 +11,7 @@ const elevated=['Administrator','ManageGuild','ManageRoles','ManageChannels','Ma
 export const isSafeSelfRole=(role,guild)=>!!role&&!role.managed&&role.editable&&role.permissions.bitfield===0n&&!guild.channels.cache.some(c=>((c.permissionOverwrites?.cache.get(role.id)?.allow.bitfield||0n)&elevated)!==0n);
 const inFlight=new Set(), adminInFlight=new Set();
 export const roleMenu=(id,member)=>new ActionRowBuilder().addComponents(new StringSelectMenuBuilder().setCustomId(id).setPlaceholder('Select all games you play').setMinValues(0).setMaxValues(gameChoices.length).addOptions(gameChoices.map(g=>({label:labels[g],value:g,default:!!member?.roles.cache.some(r=>norm(r.name)===norm(g))}))));
-export const roleCommand={name:'jtz-roles',description:'Manage Kings Gaming roles without changing channels',default_member_permissions:P.Administrator.toString(),options:[{type:1,name:'preview',description:'Show existing and missing roles without making changes'},{type:1,name:'apply',description:'Create missing roles with no additional permissions'},{type:1,name:'panel',description:'Post a verification and game role panel in this channel'}]};
+export const roleCommand={name:'roles',description:'Manage Kings Gaming roles without changing channels',default_member_permissions:P.Administrator.toString(),options:[{type:1,name:'preview',description:'Show existing and missing roles without making changes'},{type:1,name:'apply',description:'Create missing roles with no additional permissions'},{type:1,name:'panel',description:'Post a verification and game role panel in this channel'}]};
 export async function switchGameRoles(guild,userId,selection){
  if(!isApproved(guild.id))throw Error('Not the approved server.');
  if(!Array.isArray(selection)||new Set(selection).size!==selection.length||selection.some(g=>!gameChoices.includes(g)))throw Error('Open the new role menu and choose from the six games.');
@@ -43,7 +43,7 @@ export async function switchGameRoles(guild,userId,selection){
 export function attachRoles(client){client.on('interactionCreate',i=>handleRoles(client,i));}
 export async function handleRoles(client,i){
   if(!i.inGuild()||!isApproved(i.guildId))return;
-  const cmd=i.isChatInputCommand()&&i.commandName==='jtz-roles';
+  const cmd=i.isChatInputCommand()&&i.commandName==='roles';
   const menu=i.isStringSelectMenu()&&i.customId==='kings_games';
   if(!cmd&&!menu)return;
   if(cmd&&(!canManage(i)))return i.reply({content:'Owner only.',flags:64});
@@ -57,7 +57,7 @@ export async function handleRoles(client,i){
    const action=i.options.getSubcommand();
    const me=await guild.members.fetchMe();
    if(action==='panel'){
-    if(gameChoices.some(n=>findRoleMatches(guild,n).size!==1))throw Error('Run /jtz-roles preview and resolve missing or duplicate game roles first.');
+    if(gameChoices.some(n=>findRoleMatches(guild,n).size!==1))throw Error('Run /roles preview and resolve missing or duplicate game roles first.');
     if(findRoleMatches(guild,'Verified').size!==1)throw Error('Verified role missing or duplicated.');
     await i.channel.send({content:'**Forgotten Kings Gaming | Choose Your Games**\nRead the rules, complete the verification challenge, and choose every game you play. Only the six game roles are self-assignable. Your staff, VIP, booster and other roles stay unchanged.',components:[new ActionRowBuilder().addComponents(new ButtonBuilder().setCustomId('jtz_verify').setLabel('Start verification').setStyle(ButtonStyle.Success)),roleMenu('kings_games')]});
     return i.editReply('Role panel posted in this channel.');

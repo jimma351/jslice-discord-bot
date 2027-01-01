@@ -1,6 +1,6 @@
 # Kings Gaming activity log
 
-The existing `/jtz-logs setup` and owner dashboard create private activity and member-leave channels. This update adds individual message deletions (including uncached IDs), bulk deletes, and message edits when the previous message is cached. No existing channel permissions are changed. Bot log messages are excluded to prevent loops. During bursts, the first 25 edit/delete events per 10 seconds are logged individually, followed by a count of additional events.
+The existing `/logs setup` and owner dashboard create private activity and member-leave channels. This update adds individual message deletions (including uncached IDs), bulk deletes, and message edits when the previous message is cached. No existing channel permissions are changed. Bot log messages are excluded to prevent loops. During bursts, the first 25 edit/delete events per 10 seconds are logged individually, followed by a count of additional events.
 
 The original author's ID is shown when available. Discord does not provide the deleter in the delete event. Moderator actions are recorded separately from Discord's audit-log events when the bot has View Audit Log; never infer the deleter from the message author.
 
@@ -16,4 +16,4 @@ Ensure members are aware of the moderation logging rules. Existing private log a
 2. Verify its entry in #kings-activity-log.
 3. Edit a second test message and verify the edit entry.
 4. If text previews are configured, confirm only the selected community channel shows available original text.
-5. Run /jtz-logs status for configuration details.
+5. Run /logs status for configuration details.

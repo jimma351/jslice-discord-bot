@@ -10,7 +10,7 @@ const mode=c=>c?.topic?.match(/JTZ_HONEYPOT_MODE=(test|armed)/)?.[1]||'off';
 const staff=['Executive','Lead Dev','Discord Staff','Admin','Staff'];
 const verifiedRoles=['Verified'];
 const log=async(g,text)=>{if(!await postPrivateLog(g,'activity',text))console.warn('Kings Gaming private activity log missing',g.id);};
-export const honeypotCommand={name:'jtz-honeypot',description:'Set up and safely test the Forgotten Kings Gaming honeypot',default_member_permissions:P.Administrator.toString(),options:[
+export const honeypotCommand={name:'honeypot',description:'Set up and safely test the Forgotten Kings Gaming honeypot',default_member_permissions:P.Administrator.toString(),options:[
  {type:1,name:'preview',description:'Inspect honeypot setup and current mode'},
  {type:1,name:'setup',description:'Create honeypot in test mode (no bans)'},
  {type:1,name:'arm',description:'Enable automatic bans for unverified messages'},
@@ -35,7 +35,7 @@ export function attachHoneypot(client){
  client.on('interactionCreate',i=>handleHoneypot(client,i));
 }
 export async function handleHoneypot(client,i){
-  if(!i.isChatInputCommand()||i.commandName!=='jtz-honeypot')return;
+  if(!i.isChatInputCommand()||i.commandName!=='honeypot')return;
   if(!canManage(i))return i.reply({content:'JTZ management is owner-only.',flags:64});
   if(!i.inGuild()||!isApproved(i.guildId))return i.reply({content:'Not an approved server.',ephemeral:true});
   if(!canManage(i))return i.reply({content:'Administrator required.',ephemeral:true});
@@ -56,9 +56,9 @@ export async function handleHoneypot(client,i){
     }else{
      await trap.setTopic(MARK+'test | JTZ trap: posting is prohibited');
     }
-    return i.editReply('Honeypot ready in **TEST MODE**: <#'+trap.id+'>. Messages by unverified members are logged, NOT banned. Test with a non-staff account, then use /jtz-honeypot arm.');
+    return i.editReply('Honeypot ready in **TEST MODE**: <#'+trap.id+'>. Messages by unverified members are logged, NOT banned. Test with a non-staff account, then use /honeypot arm.');
    }
-   if(!trap)throw Error('Run /jtz-honeypot setup first.');
+   if(!trap)throw Error('Run /honeypot setup first.');
    if(action==='arm'){
     if(!autoBan)throw Error('Automatic bans are disabled for this deployment; test mode only.');
     if(!me.permissions.has(P.BanMembers))throw Error('JTZ needs Ban Members.');

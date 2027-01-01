@@ -30,7 +30,7 @@ export async function postPrivateLog(guild,kind,content){
  try{await channel.send({content:String(content).slice(0,1900),allowedMentions:{parse:[]},flags:4});return true;}
  catch(e){console.error('Kings Gaming log:',e.message);return false;}
 }
-export const logsCommand={name:'jtz-logs',description:'Set up private Discord activity and member logging',default_member_permissions:P.Administrator.toString(),options:[{type:1,name:'setup',description:'Create only the two private logging channels'},{type:1,name:'status',description:'Show logging destinations and permission requirements'}]};
+export const logsCommand={name:'logs',description:'Set up private Discord activity and member logging',default_member_permissions:P.Administrator.toString(),options:[{type:1,name:'setup',description:'Create only the two private logging channels'},{type:1,name:'status',description:'Show logging destinations and permission requirements'}]};
 
 const messageLogWindows=new Map();
 // Content logging is optional and limited to explicitly selected community channels.
@@ -160,7 +160,7 @@ export function attachLogs(client){
  client.on('interactionCreate',i=>handleLogs(client,i));
 }
 export async function handleLogs(client,i){
-  if(!i.isChatInputCommand()||i.commandName!=='jtz-logs'||!i.inGuild()||!guard(i.guild))return;
+  if(!i.isChatInputCommand()||i.commandName!=='logs'||!i.inGuild()||!guard(i.guild))return;
   if(!canManage(i))return i.reply({content:'Owner only.',flags:64});
   await i.deferReply({flags:64});
   const g=i.guild;

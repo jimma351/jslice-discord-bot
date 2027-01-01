@@ -10,7 +10,7 @@ const category=(guild,name)=>guild.channels.cache.find(c=>c.type===ChannelType.G
 const send=async(channel,content)=>{if(channel)await channel.send({content,allowedMentions:{parse:[]}}).catch(e=>console.error('JTZ welcome/leave message:',e.message));};
 
 export const welcomeCommand={
- name:'jtz-welcome',description:'Configure Forgotten Kings Gaming welcome channel',
+ name:'welcome',description:'Configure Forgotten Kings Gaming welcome channel',
  default_member_permissions:PermissionFlagsBits.Administrator.toString(),
  options:[{type:1,name:'setup',description:'Create the welcome channel only'}]
 };
@@ -23,7 +23,7 @@ export function attachWelcome(client){
  client.on('interactionCreate',i=>handleWelcome(client,i));
 }
 export async function handleWelcome(client,i){
-  if(!i.isChatInputCommand()||i.commandName!=='jtz-welcome')return;
+  if(!i.isChatInputCommand()||i.commandName!=='welcome')return;
   if(!canManage(i))return i.reply({content:'JTZ management is owner-only.',flags:64});
   if(!i.inGuild()||!isApproved(i.guildId))return i.reply({content:'Not an approved server.',ephemeral:true});
   if(!canManage(i))return i.reply({content:'Administrator required.',ephemeral:true});
@@ -35,6 +35,6 @@ export async function handleWelcome(client,i){
    const welcomeParent=category(guild,'📢 WELCOME & INFORMATION');
    let welcome=locate(guild,'welcome');
    if(!welcome)welcome=await guild.channels.create({name:styledChannel('welcome'),type:ChannelType.GuildText,parent:welcomeParent?.id,reason:'JTZ public welcome channel'});
-   await i.editReply('Welcome channel: '+welcome.toString()+' (existing visibility preserved). Use /jtz-logs setup for private member departure logs.');
+   await i.editReply('Welcome channel: '+welcome.toString()+' (existing visibility preserved). Use /logs setup for private member departure logs.');
   }catch(e){console.error('JTZ welcome setup',e);await i.editReply('Setup failed: '+e.message);}
 }

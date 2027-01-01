@@ -130,16 +130,16 @@ async function flush(){
   processing.clear();schedule();
  }
 }
-export const inviteCommand={name:'jtz-invites',description:'Manage Kings Gaming invite and referral tracking',default_member_permissions:P.Administrator.toString(),options:[
+export const inviteCommand={name:'invite-tracker',description:'Manage Kings Gaming invite and referral tracking',default_member_permissions:P.Administrator.toString(),options:[
  {type:1,name:'status',description:'Check invite tracker and prerequisites'},
  {type:1,name:'enable',description:'Begin tracking future joins without changing roles or channels'},
  {type:1,name:'disable',description:'Pause tracking; keep saved referral counts'},
  {type:1,name:'leaderboard',description:'Show private invite leaderboard'}
 ]};
-export const memberInviteCommand={name:'kings-invites',description:'View your own Kings Gaming invite referral count privately'};
+export const memberInviteCommand={name:'invites',description:'View your own Kings Gaming invite referral count privately'};
 export async function handleInvites(client,i){
- if(!i.isChatInputCommand()||!['jtz-invites','kings-invites'].includes(i.commandName)||!i.inGuild()||!isApproved(i.guildId))return;
- const own=i.commandName==='kings-invites';
+ if(!i.isChatInputCommand()||!['invite-tracker','invites'].includes(i.commandName)||!i.inGuild()||!isApproved(i.guildId))return;
+ const own=i.commandName==='invites';
  if(!own&&!canManage(i))return i.reply({content:'Owner only.',flags:64});
  await i.deferReply({flags:64});
  if(own){

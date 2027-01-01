@@ -4,10 +4,10 @@ import {isApproved,isOwner} from './config.js';
 // Direct Discord commands retain their existing owner and permission checks.
 const active=new WeakSet();
 export const delegateActions=new Set([
- 'jtz-roles:preview','jtz-roles:apply','jtz-verify:setup','jtz-verify:panel',
- 'jtz-logs:status','jtz-logs:setup','jtz-tickets:status','jtz-tickets:panel',
- 'jtz-customs:preview','jtz-customs:apply','jtz-customs:archive-legacy',
- 'jtz-welcome:setup','jtz-honeypot:preview','jtz-honeypot:setup','jtz-honeypot:disarm','jtzv2-panel:panel','jtz-invites:status','jtz-invites:leaderboard'
+ 'roles:preview','roles:apply','verify:setup','verify:panel',
+ 'logs:status','logs:setup','tickets:status','tickets:panel',
+ 'customs:preview','customs:apply','customs:archive-legacy',
+ 'welcome:setup','honeypot:preview','honeypot:setup','honeypot:disarm','hub-panel:panel','invite-tracker:status','invite-tracker:leaderboard'
 ]);
 export const isDelegatedDashboardAction=i=>active.has(i);
 export const canManage=i=>isDelegatedDashboardAction(i)||(isOwner(i.user?.id)&&i.memberPermissions?.has(P.Administrator));

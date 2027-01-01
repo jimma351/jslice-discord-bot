@@ -204,14 +204,14 @@ async function postsOf(forum){
  }
  throw Error('Archived lookup exceeded safe page limit; no duplicates will be created.');
 }
-export const customsCommand={name:'jtz-customs',description:'Manage the Jimbo Customs cars and trucks catalog',default_member_permissions:P.Administrator.toString(),options:[
+export const customsCommand={name:'customs',description:'Manage the Jimbo Customs cars and trucks catalog',default_member_permissions:P.Administrator.toString(),options:[
  {type:1,name:'preview',description:'Preview the single tagged cars and trucks forum'},
  {type:1,name:'apply',description:'Create or continue the combined cars and trucks catalog'},
  {type:1,name:'archive-legacy',description:'Move old car and truck forums into an archive after import'}
 ]};
 export function attachCustoms(client){client.on('interactionCreate',i=>handleCustoms(client,i));}
 export async function handleCustoms(client,i){
- if(!i.isChatInputCommand()||i.commandName!=='jtz-customs')return;
+ if(!i.isChatInputCommand()||i.commandName!=='customs')return;
  if(!i.inGuild()||!isApproved(i.guildId)||!canManage(i))return i.reply({content:'Kings Gaming owner only, on the approved server.',flags:64});
  if(running.has(i.guildId))return i.reply({content:'A Jimbo Customs action is running. Wait for the batch to finish.',flags:64});
  running.add(i.guildId);await i.deferReply({flags:64});
@@ -268,7 +268,7 @@ export async function handleCustoms(client,i){
    }catch(err){errors.push(e.name+': '+err.message);}
   }
   const verified=await postsOf(forum),remaining=entries.filter(e=>!verified.has(e.name)).length;
-  return i.editReply('**Jimbo Customs — '+forum.toString()+'**\n'+created+' new listings, '+(entries.length-remaining)+' / '+entries.length+' verified.'+(errors.length?'\nErrors: '+errors.slice(0,3).join(' | '):'')+(remaining?'\nRun /jtz-customs apply again to continue.':'\nCatalog complete. Review it, then run /jtz-customs archive-legacy to move the old car/truck forums without deleting posts.')+'\nBikes, ATVs, MLOs and other channels unchanged.');
+  return i.editReply('**Jimbo Customs — '+forum.toString()+'**\n'+created+' new listings, '+(entries.length-remaining)+' / '+entries.length+' verified.'+(errors.length?'\nErrors: '+errors.slice(0,3).join(' | '):'')+(remaining?'\nRun /customs apply again to continue.':'\nCatalog complete. Review it, then run /customs archive-legacy to move the old car/truck forums without deleting posts.')+'\nBikes, ATVs, MLOs and other channels unchanged.');
  }catch(e){console.error('Kings Gaming Customs:',e.message);await i.editReply('Jimbo Customs stopped: '+e.message+'. Existing posts are preserved.').catch(()=>{});}
  finally{running.delete(i.guildId);}
 }

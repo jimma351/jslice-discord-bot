@@ -11,21 +11,21 @@ const prune=(map,now)=>{for(const [key,value] of map)if((typeof value==='number'
 const button=(id,label,style=ButtonStyle.Secondary)=>new ButtonBuilder().setCustomId(id).setLabel(label).setStyle(style);
 const panel=()=>({content:'**👑 Forgotten Kings Gaming | Verification**\nComplete a quick number challenge to verify. After passing, choose every game you play. Read the server rules first. Staff and VIP roles are never self-assigned.',components:[new ActionRowBuilder().addComponents(button('jtz_verify','Start verification',ButtonStyle.Success))]});
 const verifiedReply=member=>({content:'✅ Verified! Welcome to Forgotten Kings Gaming. Pick the games you play below.',components:[roleMenu('kings_games',member)]});
-export const verifyCommand={name:'jtz-verify',description:'Add or post the interactive verification challenge',default_member_permissions:P.Administrator.toString(),options:[{type:1,name:'setup',description:'Create only #verify-here and post the verification challenge'},{type:1,name:'panel',description:'Post the challenge in the current channel without changing permissions'}]};
+export const verifyCommand={name:'verify',description:'Add or post the interactive verification challenge',default_member_permissions:P.Administrator.toString(),options:[{type:1,name:'setup',description:'Create only #verify-here and post the verification challenge'},{type:1,name:'panel',description:'Post the challenge in the current channel without changing permissions'}]};
 const checkedRole=async guild=>{
  await guild.roles.fetch();await guild.channels.fetch();
  const matches=findRoleMatches(guild,'Verified');
  const role=matches.size===1?matches.first():null;
- if(!isSafeSelfRole(role,guild))throw Error('Configure one safe, editable Verified role using /jtz-roles preview and apply.');
+ if(!isSafeSelfRole(role,guild))throw Error('Configure one safe, editable Verified role using /roles preview and apply.');
  const me=await guild.members.fetchMe();
  if(!me.permissions.has(P.ManageRoles))throw Error('Bot needs Manage Roles.');
- if(gameChoices.some(n=>findRoleMatches(guild,n).size!==1))throw Error('Run /jtz-roles preview and apply before setting up verification.');
+ if(gameChoices.some(n=>findRoleMatches(guild,n).size!==1))throw Error('Run /roles preview and apply before setting up verification.');
  return role;
 };
 export function attachVerification(client){client.on('interactionCreate',i=>handleVerification(client,i));}
 export async function handleVerification(client,i){
   if(!i.inGuild()||!isApproved(i.guildId))return;
-  const cmd=i.isChatInputCommand()&&i.commandName==='jtz-verify';
+  const cmd=i.isChatInputCommand()&&i.commandName==='verify';
   const start=i.isButton()&&i.customId==='jtz_verify';
   const answer=i.isButton()&&i.customId.startsWith('kings_verify:');
   if(!cmd&&!start&&!answer)return;
@@ -38,15 +38,15 @@ export async function handleVerification(client,i){
     let ch=i.channel;
     if(i.options.getSubcommand()==='setup'){
      const matches=i.guild.channels.cache.filter(c=>c.type===ChannelType.GuildText&&c.name===NAME);
-     if(matches.size>1)throw Error('Multiple verify-here channels found. Use /jtz-verify panel in the intended one.');
-     if(matches.size===1)return i.editReply({content:'Existing channel: '+matches.first()+'. Run /jtz-verify panel there. No existing permissions were changed.'});
+     if(matches.size>1)throw Error('Multiple verify-here channels found. Use /verify panel in the intended one.');
+     if(matches.size===1)return i.editReply({content:'Existing channel: '+matches.first()+'. Run /verify panel there. No existing permissions were changed.'});
      const me=await i.guild.members.fetchMe();
      if(!me.permissions.has(P.ManageChannels))throw Error('Bot needs Manage Channels to create #verify-here.');
      if(busy.has('setup:'+i.guildId))throw Error('Verification setup is already running.');
      busy.add('setup:'+i.guildId);
      try{
       await i.guild.channels.fetch();
-      if(i.guild.channels.cache.some(c=>c.type===ChannelType.GuildText&&c.name===NAME))throw Error('A verification channel already exists. Use /jtz-verify panel there.');
+      if(i.guild.channels.cache.some(c=>c.type===ChannelType.GuildText&&c.name===NAME))throw Error('A verification channel already exists. Use /verify panel there.');
       ch=await i.guild.channels.create({name:NAME,type:ChannelType.GuildText,topic:'Complete the Kings Gaming verification challenge and select your games.',permissionOverwrites:[{id:i.guild.id,allow:[P.ViewChannel,P.ReadMessageHistory],deny:[P.SendMessages,P.CreatePublicThreads,P.CreatePrivateThreads,P.SendMessagesInThreads]},{id:me.id,allow:[P.ViewChannel,P.SendMessages,P.ReadMessageHistory]}],reason:'Owner requested one verification channel'});
       await ch.send(panel());
      }finally{busy.delete('setup:'+i.guildId);}

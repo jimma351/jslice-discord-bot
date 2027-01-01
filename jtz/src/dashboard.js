@@ -25,26 +25,26 @@ const config=()=>{
  }catch{return null;}
 };
 const actions={
- 'invites-status':{cmd:'jtz-invites',sub:'status',fn:handleInvites,label:'Check invite tracker status'},
- 'invites-enable':{cmd:'jtz-invites',sub:'enable',fn:handleInvites,label:'Enable invite tracking',write:true},
- 'invites-disable':{cmd:'jtz-invites',sub:'disable',fn:handleInvites,label:'Pause invite tracking',write:true},
- 'invites-leaderboard':{cmd:'jtz-invites',sub:'leaderboard',fn:handleInvites,label:'View referral leaderboard'},
- 'roles-preview':{cmd:'jtz-roles',sub:'preview',fn:handleRoles,label:'Preview roles'},
- 'roles-apply':{cmd:'jtz-roles',sub:'apply',fn:handleRoles,label:'Add missing roles',write:true},
- 'verify-setup':{cmd:'jtz-verify',sub:'setup',fn:handleVerification,label:'Create verification channel',write:true},
- 'verify-panel':{cmd:'jtz-verify',sub:'panel',fn:handleVerification,label:'Post in selected channel',write:true,channel:true},
- 'logs-status':{cmd:'jtz-logs',sub:'status',fn:handleLogs,label:'Check logging status'},
- 'logs-setup':{cmd:'jtz-logs',sub:'setup',fn:handleLogs,label:'Create private log channels',write:true},
- 'tickets-status':{cmd:'jtz-tickets',sub:'status',fn:handleTickets,label:'Check ticket routing'},
- 'tickets-panel':{cmd:'jtz-tickets',sub:'panel',fn:handleTickets,label:'Post support panel',write:true},
- 'customs-preview':{cmd:'jtz-customs',sub:'preview',fn:handleCustoms,label:'Preview catalog'},
- 'customs-apply':{cmd:'jtz-customs',sub:'apply',fn:handleCustoms,label:'Import next catalog batch',write:true},
- 'customs-archive':{cmd:'jtz-customs',sub:'archive-legacy',fn:handleCustoms,label:'Archive old car & truck forums',write:true},
- 'welcome-setup':{cmd:'jtz-welcome',sub:'setup',fn:handleWelcome,label:'Create welcome channel',write:true},
- 'honeypot-preview':{cmd:'jtz-honeypot',sub:'preview',fn:handleHoneypot,label:'Check honeypot status'},
- 'honeypot-setup':{cmd:'jtz-honeypot',sub:'setup',fn:handleHoneypot,label:'Set up in test mode',write:true},
- 'honeypot-disarm':{cmd:'jtz-honeypot',sub:'disarm',fn:handleHoneypot,label:'Disarm honeypot',write:true},
- 'hub-panel':{cmd:'jtzv2-panel',sub:'panel',fn:handleTerminal,label:'Post gaming hub launch panel',write:true,channel:true}
+ 'invites-status':{cmd:'invite-tracker',sub:'status',fn:handleInvites,label:'Check invite tracker status'},
+ 'invites-enable':{cmd:'invite-tracker',sub:'enable',fn:handleInvites,label:'Enable invite tracking',write:true},
+ 'invites-disable':{cmd:'invite-tracker',sub:'disable',fn:handleInvites,label:'Pause invite tracking',write:true},
+ 'invites-leaderboard':{cmd:'invite-tracker',sub:'leaderboard',fn:handleInvites,label:'View referral leaderboard'},
+ 'roles-preview':{cmd:'roles',sub:'preview',fn:handleRoles,label:'Preview roles'},
+ 'roles-apply':{cmd:'roles',sub:'apply',fn:handleRoles,label:'Add missing roles',write:true},
+ 'verify-setup':{cmd:'verify',sub:'setup',fn:handleVerification,label:'Create verification channel',write:true},
+ 'verify-panel':{cmd:'verify',sub:'panel',fn:handleVerification,label:'Post in selected channel',write:true,channel:true},
+ 'logs-status':{cmd:'logs',sub:'status',fn:handleLogs,label:'Check logging status'},
+ 'logs-setup':{cmd:'logs',sub:'setup',fn:handleLogs,label:'Create private log channels',write:true},
+ 'tickets-status':{cmd:'tickets',sub:'status',fn:handleTickets,label:'Check ticket routing'},
+ 'tickets-panel':{cmd:'tickets',sub:'panel',fn:handleTickets,label:'Post support panel',write:true},
+ 'customs-preview':{cmd:'customs',sub:'preview',fn:handleCustoms,label:'Preview catalog'},
+ 'customs-apply':{cmd:'customs',sub:'apply',fn:handleCustoms,label:'Import next catalog batch',write:true},
+ 'customs-archive':{cmd:'customs',sub:'archive-legacy',fn:handleCustoms,label:'Archive old car & truck forums',write:true},
+ 'welcome-setup':{cmd:'welcome',sub:'setup',fn:handleWelcome,label:'Create welcome channel',write:true},
+ 'honeypot-preview':{cmd:'honeypot',sub:'preview',fn:handleHoneypot,label:'Check honeypot status'},
+ 'honeypot-setup':{cmd:'honeypot',sub:'setup',fn:handleHoneypot,label:'Set up in test mode',write:true},
+ 'honeypot-disarm':{cmd:'honeypot',sub:'disarm',fn:handleHoneypot,label:'Disarm honeypot',write:true},
+ 'hub-panel':{cmd:'hub-panel',sub:'panel',fn:handleTerminal,label:'Post gaming hub launch panel',write:true,channel:true}
 };
 
 const groups=[
@@ -115,7 +115,7 @@ const css=`
 @media(max-width:1350px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}@media(max-width:1000px){.shell{grid-template-columns:220px minmax(0,1fr)}.content{padding:0 20px 24px}.grid{grid-template-columns:repeat(2,minmax(0,1fr))}.stats{grid-template-columns:repeat(2,minmax(0,1fr))}.detail-grid{grid-template-columns:1fr}.hero-emblem{width:70px;height:70px;font-size:40px}}@media(max-width:700px){.shell{display:block}.sidebar{display:none}.mobile-nav{display:block;background:var(--nav);padding:12px;border-bottom:1px solid var(--line)}.mobile-nav summary{cursor:pointer;font-weight:750;color:var(--gold)}.mobile-links{display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-top:10px}.content{padding:0 14px 22px}.topbar{height:auto;min-height:72px;flex-wrap:wrap;gap:10px;padding:12px 0;margin-bottom:15px}.search{max-width:none;width:100%;flex-basis:100%}.hero{padding:19px}.hero-emblem{display:none}.grid{gap:10px}.tile{padding:13px;min-height:180px}.tile h3{font-size:14px}.tile p{font-size:12px}.pill{padding:4px 6px;font-size:10px}.module-icon{width:35px;height:35px;font-size:19px}.tile-head{align-items:flex-start}.tile .button{padding:8px;font-size:12px}.stat{padding:10px}.stat strong{font-size:17px}.stats{gap:8px}.login{margin:8vh 14px}}@media(max-width:370px){.grid{grid-template-columns:1fr}}
 `;
 const layout=(title,body)=>'<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>'+esc(title)+' | Kings Gaming</title><style>'+css+'</style></head><body><main>'+body+'</main></body></html>';
-const login=(error='')=>layout('Dashboard sign in','<section class="card login"><div class="brand">♛ FORGOTTEN KINGS GAMING</div><h1>Command Center</h1><p>Owner or Dashboard Access role required. Run <b>/kings-dashboard</b> in your Discord server to generate a private, one-time login code. It expires in two minutes.</p>'+(error?'<p class="notice">'+esc(error)+'</p>':'')+'<form method="post" action="/login"><label for="code">One-time code</label><input id="code" name="code" type="text" maxlength="48" autocomplete="off" autocapitalize="off" spellcheck="false" required><button class="primary">Sign in to Kings Gaming</button></form><p class="footer">Never enter your Discord password or bot token here.</p></section>');
+const login=(error='')=>layout('Dashboard sign in','<section class="card login"><div class="brand">♛ FORGOTTEN KINGS GAMING</div><h1>Command Center</h1><p>Owner or Dashboard Access role required. Run <b>/dashboard</b> in your Discord server to generate a private, one-time login code. It expires in two minutes.</p>'+(error?'<p class="notice">'+esc(error)+'</p>':'')+'<form method="post" action="/login"><label for="code">One-time code</label><input id="code" name="code" type="text" maxlength="48" autocomplete="off" autocapitalize="off" spellcheck="false" required><button class="primary">Sign in to Kings Gaming</button></form><p class="footer">Never enter your Discord password or bot token here.</p></section>');
 const link=(id)=>id==='all'?'/':'/?view='+encodeURIComponent(id);
 const btn=(action,csrf,channels=[],view='all')=>{
  const a=actions[action];
@@ -137,9 +137,9 @@ const dashboard=(g,session,member,result='',requested='all',query='')=>{
  if(selected){
    const controls=selected.actions.filter(action=>isOwner(session.userId)||delegateActions.has(actions[action].cmd+':'+actions[action].sub)).map(action=>btn(action,csrf,channels,selected.id)).join('');
    const inviteStats=selected.id==='invites'?inviteTrackerSummary():null;
-   const inviteInfo=inviteStats?'<p><b>Tracking:</b> '+(inviteStats.enabled?(inviteStats.ready?'Enabled':'Waiting for baseline'):'Disabled')+'</p><p><b>Attributed referrals:</b> '+inviteStats.credited+' · <b>Active (observed):</b> '+inviteStats.active+' · <b>Unattributed:</b> '+inviteStats.unknown+'</p><p>Members can run <b>/kings-invites</b> for their own counts. Invite attribution begins after the owner enables tracking; Discord may not identify every invite.</p>':'';
-   const help=selected.id==='help'?'<p>Use <b>/kings-dashboard</b> for owner or Dashboard Access role sign-in, <b>/jtz-hub</b> for member access. Bot permissions, channel visibility and role hierarchy are still managed in Discord. <b>/jtz-logs status</b> checks the member intent and audit-log permission.</p>':'';
-   body='<p><a href="'+link(selected.group)+'">← '+esc(groups.find(x=>x.id===selected.group).label)+'</a></p><div class="detail-head"><div class="module-icon">'+esc(selected.icon)+'</div><div><h1>'+esc(selected.title)+'</h1><p>'+esc(selected.desc)+'</p></div></div>'+notice+'<div class="detail-grid"><section class="card"><h2>'+ (selected.state==='ready'?'Module settings':'Planned module')+'</h2>'+ (selected.state==='ready'?(controls||help):'<p>This module is a roadmap item. It is not enabled, and there are no active controls yet.</p>')+'</section><section class="card"><h2>Module status</h2><p><span class="pill '+selected.state+'">'+(selected.state==='ready'?'Available to configure':'Not implemented yet')+'</span></p><p>'+ (selected.state==='ready'?'Actions use the same guarded Discord commands. Existing permissions stay unchanged except the specific operation you confirm.':'Future features will be added here when they are built and tested.')+'</p>'+ (selected.id==='logs'||selected.id==='departures'?'<p>Private log destinations: '+(a?'activity ready':'activity missing')+' · '+(l?'departures ready':'departures missing')+'.</p>':'')+inviteInfo+(selected.id==='hub'?'<p>Members open <b>/jtz-hub</b> in Discord. The verification requirement remains in place. Game profile and live server integrations are planned.</p>':'')+(selected.id==='honeypot'?'<p>Test mode only from this dashboard. Automatic punishment is not enabled by these controls.</p>':'')+'</section></div>';
+   const inviteInfo=inviteStats?'<p><b>Tracking:</b> '+(inviteStats.enabled?(inviteStats.ready?'Enabled':'Waiting for baseline'):'Disabled')+'</p><p><b>Attributed referrals:</b> '+inviteStats.credited+' · <b>Active (observed):</b> '+inviteStats.active+' · <b>Unattributed:</b> '+inviteStats.unknown+'</p><p>Members can run <b>/invites</b> for their own counts. Invite attribution begins after the owner enables tracking; Discord may not identify every invite.</p>':'';
+   const help=selected.id==='help'?'<p>Use <b>/dashboard</b> for owner or Dashboard Access role sign-in, <b>/hub</b> for member access. Bot permissions, channel visibility and role hierarchy are still managed in Discord. <b>/logs status</b> checks the member intent and audit-log permission.</p>':'';
+   body='<p><a href="'+link(selected.group)+'">← '+esc(groups.find(x=>x.id===selected.group).label)+'</a></p><div class="detail-head"><div class="module-icon">'+esc(selected.icon)+'</div><div><h1>'+esc(selected.title)+'</h1><p>'+esc(selected.desc)+'</p></div></div>'+notice+'<div class="detail-grid"><section class="card"><h2>'+ (selected.state==='ready'?'Module settings':'Planned module')+'</h2>'+ (selected.state==='ready'?(controls||help):'<p>This module is a roadmap item. It is not enabled, and there are no active controls yet.</p>')+'</section><section class="card"><h2>Module status</h2><p><span class="pill '+selected.state+'">'+(selected.state==='ready'?'Available to configure':'Not implemented yet')+'</span></p><p>'+ (selected.state==='ready'?'Actions use the same guarded Discord commands. Existing permissions stay unchanged except the specific operation you confirm.':'Future features will be added here when they are built and tested.')+'</p>'+ (selected.id==='logs'||selected.id==='departures'?'<p>Private log destinations: '+(a?'activity ready':'activity missing')+' · '+(l?'departures ready':'departures missing')+'.</p>':'')+inviteInfo+(selected.id==='hub'?'<p>Members open <b>/hub</b> in Discord. The verification requirement remains in place. Game profile and live server integrations are planned.</p>':'')+(selected.id==='honeypot'?'<p>Test mode only from this dashboard. Automatic punishment is not enabled by these controls.</p>':'')+'</section></div>';
  }else{
    const hero='<div class="hero"><div><div class="brand">FORGOTTEN KINGS GAMING</div><h1>Command Center</h1><p>One dashboard for your community. Configure the tools you need, review live status, and keep your existing Discord layout.</p></div><div class="hero-emblem" aria-hidden="true">♛</div></div>';
    const tabs='<nav class="tabs" aria-label="Module categories"><a class="tab '+(view==='all'?'active':'')+'" href="/">All Modules</a>'+groups.map(gr=>'<a class="tab '+(view===gr.id?'active':'')+'" href="'+link(gr.id)+'">'+esc(gr.label)+'</a>').join('')+'</nav>';
@@ -158,7 +158,7 @@ const readForm=async req=>{
  let size=0,parts=[];for await(const part of req){size+=part.length;if(size>4096)throw Error('Form too large.');parts.push(part);}
  return new URLSearchParams(Buffer.concat(parts).toString('utf8'));
 };
-export const dashboardCommand={name:'kings-dashboard',description:'Open your private authorized browser dashboard sign-in'};
+export const dashboardCommand={name:'dashboard',description:'Open your private authorized browser dashboard sign-in'};
 export function attachDashboard(client){
  const env=config(),issued=new Map(),sessions=new Map();let serverReady=false,busy=false,attemptWindow=0,attempts=0;
  const guild=()=>client.guilds.cache.find(g=>isApproved(g.id));
@@ -167,7 +167,7 @@ export function attachDashboard(client){
  const sessionFor=(req,now)=>{prune(sessions,now);const cookie=cookieOf(req);return /^[0-9a-f]{48}$/.test(cookie)?sessions.get(cookie):null;};
  const stillValid=(map,item)=>!!item&&map.get(item.id)===item&&item.expires>Date.now()&&(isOwner(item.userId)||item.revision===accessRevision());
  client.on('interactionCreate',async i=>{
-  if(!i.isChatInputCommand()||i.commandName!=='kings-dashboard')return;
+  if(!i.isChatInputCommand()||i.commandName!=='dashboard')return;
   if(!i.inGuild()||!isApproved(i.guildId))return i.reply({content:'Dashboard is only available in Forgotten Kings Gaming.',flags:64});
   await i.deferReply({flags:64});
   const member=await dashboardMember(i.guild,i.user.id);
@@ -201,7 +201,7 @@ export function attachDashboard(client){
     if(++attempts>20)return response(res,429,login('Too many attempts. Try again in a minute.'));
     prune(issued,Date.now());
     const code=form.get('code')?.trim(),entry=/^[0-9a-f]{48}$/.test(code||'')?issued.get(code):null;
-    if(!entry)return response(res,403,login('Invalid or expired code. Run /kings-dashboard for a fresh code.'));
+    if(!entry)return response(res,403,login('Invalid or expired code. Run /dashboard for a fresh code.'));
     // Consume synchronously before awaiting Discord: each code is one-use and identity-bound.
     issued.delete(code);
     const member=await dashboardMember(g,entry.userId);

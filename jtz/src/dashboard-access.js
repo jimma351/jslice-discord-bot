@@ -30,7 +30,7 @@ export async function dashboardMember(g,id){
   return roleId===boundRole&&validRole(g,r)&&m.roles.cache.has(roleId)?m:null;
  }catch{return null;}
 }
-export const accessCommand={name:'kings-dashboard-access',description:'Owner: create or manage the Dashboard Access role',default_member_permissions:P.Administrator.toString(),options:[
+export const accessCommand={name:'dashboard-access',description:'Owner: create or manage the Dashboard Access role',default_member_permissions:P.Administrator.toString(),options:[
  {type:1,name:'setup',description:'Create and authorize the dedicated Dashboard Access role'},
  {type:1,name:'bind',description:'Authorize an existing dedicated role by exact ID',options:[{type:8,name:'role',description:'Dashboard Access role (zero guild permissions)',required:true}]},
  {type:1,name:'status',description:'Check the currently bound role'},
@@ -50,7 +50,7 @@ export function attachDashboardAccess(client){
    if(action==='disable'){await bind(g,null);return i.editReply('Delegated dashboard access disabled. The Discord role and its members are unchanged.');}
    await g.roles.fetch();
    const current=boundRole?g.roles.cache.get(boundRole):null;
-   if(action==='status')return i.editReply(validRole(g,current)?'Dashboard Access role is bound: <@&'+current.id+'>. Removing the role revokes dashboard access.':'No valid delegated role is bound. Run /kings-dashboard-access setup or bind.');
+   if(action==='status')return i.editReply(validRole(g,current)?'Dashboard Access role is bound: <@&'+current.id+'>. Removing the role revokes dashboard access.':'No valid delegated role is bound. Run /dashboard-access setup or bind.');
    let r;
    if(action==='bind'){
     const selected=i.options.getRole('role',true);
@@ -59,14 +59,14 @@ export function attachDashboardAccess(client){
     // An explicitly selected role may already have members; owner chooses the exact role.
    }else if(action==='setup'){
     if(validRole(g,current))return i.editReply('Dashboard Access is already set up: <@&'+current.id+'>. Assign it to trusted people in Discord.');
-    if(g.roles.cache.some(x=>x.name.toLowerCase()===ROLE.toLowerCase()))throw Error('A matching role already exists. Review its members then use /kings-dashboard-access bind with the exact role.');
+    if(g.roles.cache.some(x=>x.name.toLowerCase()===ROLE.toLowerCase()))throw Error('A matching role already exists. Review its members then use /dashboard-access bind with the exact role.');
     const me=await g.members.fetchMe();
     if(!me.permissions.has(P.ManageRoles))throw Error('Bot needs Manage Roles to create the role.');
     r=await g.roles.create({name:ROLE,permissions:[],mentionable:false,reason:'Owner requested dedicated dashboard access'});
     if(!validRole(g,r))throw Error('Created role could not be validated; no access was granted.');
    }else throw Error('Unknown access command.');
    await bind(g,r.id);
-   return i.editReply('Dashboard Access role authorized: <@&'+r.id+'>. Assign only to trusted people. Move it above staff who must not be able to grant it, below the bot role. Members run /kings-dashboard for their own private code. No Administrator permission or private log access was granted.');
+   return i.editReply('Dashboard Access role authorized: <@&'+r.id+'>. Assign only to trusted people. Move it above staff who must not be able to grant it, below the bot role. Members run /dashboard for their own private code. No Administrator permission or private log access was granted.');
   }catch(e){console.error('Kings dashboard access:',e.message);return i.editReply('Access setup stopped: '+e.message+' If a role was created but not bound, use bind after reviewing it.');}
   finally{changing=false;}
  });

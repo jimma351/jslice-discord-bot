@@ -4,13 +4,13 @@ The Invite Tracker module is available in Server Management. It starts disabled 
 
 ## Enable
 
-1. Deploy the latest kings-gaming branch and restart.
+1. After the target guild has been confirmed and configured, deploy the selected branch and restart.
 2. Ensure Discord Developer Portal > Bot > Server Members Intent is enabled and the host variable JTZ_MEMBER_EVENTS=true is set. Restart after changing the variable.
 3. Give the bot Manage Server (Manage Guild), required to fetch invite use counts. No additional Administrator permission is needed.
-4. Sign into the dashboard as the original owner. Open Invite Tracker > Enable invite tracking and confirm. Alternatively run /jtz-invites enable in Forgotten Kings Gaming.
-5. Make a regular invite and have a new member use it. Check the module status, leaderboard and private activity log. Members can run /kings-invites to see their personal counts privately.
+4. Sign into the dashboard as the original owner. Open Invite Tracker > Enable invite tracking and confirm. Alternatively run /invite-tracker enable in Forgotten Kings Gaming.
+5. Make a regular invite and have a new member use it. Check the module status, leaderboard and private activity log. Members can run /invites to see their personal counts privately.
 
-The original owner can pause/resume with the dashboard or /jtz-invites disable/enable. Delegated dashboard users can check status and view the referral leaderboard, but cannot enable/disable tracking. Direct management commands remain owner-only. No channels, roles, invites, or permissions are created or changed automatically.
+The original owner can pause/resume with the dashboard or /invite-tracker disable/enable. Delegated dashboard users can check status and view the referral leaderboard, but cannot enable/disable tracking. Direct management commands remain owner-only. No channels, roles, invites, or permissions are created or changed automatically.
 
 ## What is counted
 
