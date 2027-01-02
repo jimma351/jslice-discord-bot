@@ -1,31 +1,70 @@
 import {ChannelType,PermissionFlagsBits as P} from 'discord.js';
-import {clientId,isApproved,isOwner} from './config.js';
+import {clientId,isApproved,isOwner,ownerIds} from './config.js';
 
-// Patchy owns news/deal delivery. This module only creates missing text channels.
+// This is additive only. Patchy owns feed delivery; no messages or roles are configured.
 export const updateChannelNames=Object.freeze([
  'phasmophobia','dayz','gray-zone-warfare','icarus','aion-2','bodycam',
  'steam','gog','epic-games','xbox-pc-game-pass','rocket-league'
 ]);
-const categoryName='GAME & STORE UPDATES';
-const categoryOption={type:7,name:'category',description:'Optional existing category; defaults to GAME & STORE UPDATES',channel_types:[ChannelType.GuildCategory],required:false};
-export const channelsCommand={name:'channels',description:'Owner: add missing game and store update channels',default_member_permissions:P.Administrator.toString(),options:[
- {type:1,name:'preview',description:'Preview missing channels; no changes',options:[categoryOption]},
- {type:1,name:'setup',description:'Create only missing game and store update channels',options:[categoryOption]}
+const text=name=>({name,type:ChannelType.GuildText});
+const voice=name=>({name,type:ChannelType.GuildVoice});
+const group=(key,name,aliases,channels)=>({key,name,aliases,channels});
+const updates=group('updates','GAME & STORE UPDATES',['gameandstoreupdates','gamestoreupdates'],updateChannelNames.map(text));
+export const gameGroups=[
+ group('cod','COD',['cod','callofduty'],[...['news','chat','call-of-duty-bo7-warzone','media','looking-to-play'].map(text),voice('VC'),voice('dmz')]),
+ group('bf','BF',['bf','battlefield'],[...['news','chat','battlefield-6','media','looking-to-play'].map(text),voice('Game 2')]),
+ group('fivem','Fivem',['fivem'],[...['news','chat','media','looking-to-play'].map(text),voice('Game 3')]),
+ group('ufc','UFC6',['ufc6','ufc'],[...['news','chat','media'].map(text),voice('Game 4')])
+];
+const staff=group('staff','🚧 Staff',['staff'],[...['mod-chat','head-mod-chat','admin-chat','reports','logs'].map(text),voice('Mod Chat'),voice('Admin Chat')]);
+const allGroups=[updates,...gameGroups,staff];
+const categoryOption={type:7,name:'category',description:'Optional existing Patchy updates category (not game or staff categories)',channel_types:[ChannelType.GuildCategory],required:false};
+const scopeOption={type:3,name:'scope',description:'Choose which channel groups to add; default is all',required:false,choices:[
+ {name:'All groups',value:'all'},{name:'Patchy game/store updates only',value:'updates'},{name:'Game categories only',value:'games'},{name:'Staff only',value:'staff'}
+]};
+export const channelsCommand={name:'channels',description:'Owner: add missing update, gaming, and staff channels',default_member_permissions:P.Administrator.toString(),options:[
+ {type:1,name:'preview',description:'Preview missing categories and channels; no changes',options:[categoryOption,scopeOption]},
+ {type:1,name:'setup',description:'Create only missing categories and text/voice channels',options:[categoryOption,scopeOption]}
 ]};
 const running=new Set();
 const normalize=s=>String(s??'').trim().toLowerCase();
-const existing=(channels,name)=>[...channels.values()].find(c=>c&&normalize(c.name)===name);
-function chooseCategory(g,channels,selected){
- if(selected){
+const categoryKey=s=>normalize(s).replace(/[^a-z0-9]/g,'');
+const safeMessage=content=>({content,allowedMentions:{parse:[]}});
+function chooseCategory(g,channels,group,selected){
+ if(group.key==='updates'&&selected){
   const fresh=channels.get(selected.id);
   if(!fresh||fresh.guildId!==g.id||fresh.type!==ChannelType.GuildCategory)throw Error('Select an existing category in this server.');
   return fresh;
  }
- const matches=[...channels.values()].filter(c=>c?.type===ChannelType.GuildCategory&&normalize(c.name)===normalize(categoryName));
- if(matches.length>1)throw Error('Multiple update categories exist. Select the exact category option.');
+ const matches=[...channels.values()].filter(c=>c?.type===ChannelType.GuildCategory&&group.aliases.includes(categoryKey(c.name)));
+ if(matches.length>1)throw Error('Multiple matching categories; skipped to avoid duplicates.');
  return matches[0]??null;
 }
-const safeMessage=content=>({content,allowedMentions:{parse:[]}});
+function namedMatches(channels,group,target,spec){
+ return [...channels.values()].filter(c=>c&&normalize(c.name)===normalize(spec.name)&&
+ (group.key==='updates'||(target&&c.parentId===target.id)));
+}
+const compatible=(channel,spec)=>channel.type===spec.type||(spec.type===ChannelType.GuildText&&channel.type===ChannelType.GuildAnnouncement);
+function plan(g,channels,group,selected){
+ const target=chooseCategory(g,channels,group,selected);
+ const missing=[],present=[],conflicts=[];
+ for(const spec of group.channels){
+  const matches=namedMatches(channels,group,target,spec);
+  if(!matches.length)missing.push(spec);
+  else if(matches.some(ch=>compatible(ch,spec)))present.push(spec);
+  else conflicts.push(spec);
+ }
+ return {group,target,missing,present,conflicts};
+}
+// No assumed staff/game role IDs. A newly created locked category is visible only to
+// the two owners, the bot, and native Discord administrators. Existing permissions
+// are never edited. New staff children explicitly use the same private defaults,
+// even under an existing category, so moderator/admin visibility is not widened.
+function privateOverwrites(g){
+ return [{id:g.id,type:0,deny:[P.ViewChannel]},...ownerIds.map(id=>({id,type:1,allow:[P.ViewChannel]})),{id:clientId,type:1,allow:[P.ViewChannel]}];
+}
+const describe=spec=>(spec.type===ChannelType.GuildVoice?'🔊 ':'#')+spec.name;
+const render=p=>p.group.name+' '+(p.target?'(existing category)':'(new category if needed)')+': '+p.missing.length+' missing'+(p.missing.length?' — '+p.missing.map(describe).join(', '):'')+'; '+p.present.length+' present'+(p.conflicts.length?'; name/type conflict, skipped: '+p.conflicts.map(describe).join(', '):'');
 export async function handleChannels(client,i){
  if(!i.isChatInputCommand()||i.commandName!==channelsCommand.name)return;
  if(!i.inGuild()||!isApproved(i.guildId)||i.guild?.id!==i.guildId||client.user?.id!==clientId)return;
@@ -33,38 +72,64 @@ export async function handleChannels(client,i){
  const action=i.options.getSubcommand();
  if(!['preview','setup'].includes(action))return i.reply({...safeMessage('Unknown channel setup action.'),flags:64});
  await i.deferReply({flags:64});
- const g=i.guild,created=[];
- let createdCategory=false,ownsLock=false;
+ const g=i.guild,created=[],createdCategories=[],errors=[];
+ let ownsLock=false;
  try{
   if(action==='setup'){
    if(running.has(g.id))return i.editReply(safeMessage('Channel setup is already running.'));
    running.add(g.id);ownsLock=true;
   }
+  const scope=i.options.getString('scope')??'all';
+  const selected=i.options.getChannel('category');
+  const groups=scope==='all'?allGroups:scope==='updates'?[updates]:scope==='games'?gameGroups:scope==='staff'?[staff]:null;
+  if(!groups)throw Error('Unknown channel group.');
+  if(selected&&!groups.includes(updates))throw Error('The category option only selects the Patchy updates category.');
   let channels=await g.channels.fetch();
-  let target=chooseCategory(g,channels,i.options.getChannel('category'));
-  const missing=updateChannelNames.filter(n=>!existing(channels,n));
-  const present=updateChannelNames.filter(n=>existing(channels,n));
-  if(action==='preview')return i.editReply(safeMessage('**Game/store update channels**\nCategory: '+(target?'<#'+target.id+'>':categoryName+' (create if needed)')+'\nMissing ('+missing.length+'): '+(missing.map(n=>'#'+n).join(', ')||'none')+'\nAlready present ('+present.length+'): '+(present.map(n=>'#'+n).join(', ')||'none')+'\nNo channels changed. Run /channels setup to create only missing names.'));
-  if(!missing.length)return i.editReply(safeMessage('All 11 channel names already exist. Nothing changed.'));
+  const plans=[];
+  for(const group of groups){
+   try{plans.push(plan(g,channels,group,selected));}
+   catch(e){errors.push(group.name+': '+e.message);}
+  }
+  if(action==='preview'){
+   return i.editReply(safeMessage('**Additive channel setup preview**\n'+[...plans.map(render),...errors].join('\n')+
+    '\nNew game/staff categories and new staff channels start private (owners/bot/native admins); existing game categories retain their permissions. No existing channels or roles changed.'));
+  }
+  if(!plans.some(p=>p.missing.length))return i.editReply(safeMessage('No missing channels to create.'+(errors.length?' '+errors.join('; '):'')+' Existing channels were not changed.'));
   const me=await g.members.fetchMe();
   if(!me.permissions.has(P.ManageChannels))throw Error('The bot needs Manage Channels.');
-  if(!target){
-   target=await g.channels.create({name:categoryName,type:ChannelType.GuildCategory,reason:'Viperz owner requested game and store update channels'});
-   createdCategory=true;
+  for(const initial of plans){
+   const group=initial.group;
+   try{
+    channels=await g.channels.fetch();
+    const current=plan(g,channels,group,selected);
+    let target=current.target;
+    if(current.conflicts.length)errors.push(group.name+': skipped name/type conflicts '+current.conflicts.map(describe).join(', '));
+    if(!current.missing.length)continue;
+    if(!target){
+     target=await g.channels.create({name:group.name,type:ChannelType.GuildCategory,
+      ...(group.key==='updates'?{}:{permissionOverwrites:privateOverwrites(g)}),
+      reason:'Viperz owner requested additive category setup'});
+     createdCategories.push(target);
+    }
+    if(!target.permissionsFor(me)?.has(P.ManageChannels))throw Error('Bot needs Manage Channels in this category.');
+    for(const spec of current.missing){
+     channels=await g.channels.fetch();
+     if(!channels.has(target.id))throw Error('The selected category no longer exists.');
+     if(namedMatches(channels,group,target,spec).length)continue;
+     const ch=await g.channels.create({name:spec.name,type:spec.type,parent:target.id,
+      ...(group.key==='staff'?{permissionOverwrites:privateOverwrites(g)}:{}),
+      reason:'Viperz owner requested additive channel setup'});
+     created.push({group:group.name,channel:ch});
+    }
+   }catch(e){console.error('Viperz channel group setup:',e.message);errors.push(group.name+': '+String(e.message).slice(0,180));}
   }
-  if(!target.permissionsFor(me)?.has(P.ManageChannels))throw Error('The bot needs Manage Channels in the selected category.');
-  for(const name of missing){
-   // Refresh to avoid duplicating a channel manually created since preview.
-   channels=await g.channels.fetch();
-   if(existing(channels,name))continue;
-   if(!channels.has(target.id))throw Error('The selected category no longer exists.');
-   const ch=await g.channels.create({name,type:ChannelType.GuildText,parent:target.id,reason:'Viperz owner requested Patchy update channels'});
-   created.push(ch);
-  }
-  return i.editReply(safeMessage('Created '+created.length+' missing channel(s)'+(createdCategory?' in a new GAME & STORE UPDATES category':'')+': '+(created.map(c=>'<#'+c.id+'>').join(', ')||'none')+'. Existing channels and roles were not changed. Configure Patchy separately.'));
+  const counts=groups.map(gr=>gr.name+': '+created.filter(x=>x.group===gr.name).length).join(' | ');
+  return i.editReply(safeMessage('Created '+created.length+' channel(s) and '+createdCategories.length+' category/categories.\n'+counts+
+    (errors.length?'\nSkipped/stopped: '+errors.join('; ').slice(0,900):'')+
+    '\nExisting channels, roles, and permissions were untouched. New private areas need owner-approved role access; configure Patchy separately.'));
  }catch(e){
   console.error('Viperz channel setup:',e.message);
-  return i.editReply(safeMessage('Channel setup stopped: '+String(e.message).slice(0,400)+'. Created '+created.length+' channel(s) so far'+(createdCategory?' and the update category':'')+'. Existing channels were not changed. You can rerun /channels preview and /channels setup.'));
+  return i.editReply(safeMessage('Channel setup stopped: '+String(e.message).slice(0,400)+'. Created '+created.length+' channel(s) so far. Existing channels were not changed. Rerun /channels preview and /channels setup.'));
  }finally{if(ownsLock)running.delete(g.id);}
 }
 export function attachChannels(client){client.on('interactionCreate',i=>handleChannels(client,i));}
